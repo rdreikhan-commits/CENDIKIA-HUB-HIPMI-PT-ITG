@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile for learners, university students, instructors, lecturers, staff, and admin master without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["pelajar", "mahasiswa", "instruktur", "dosen", "staff", "admin_master"] },
+        "subscriptionTier": { "type": "string", "enum": ["none", "starter", "pro", "enterprise"] },
+        "accountStatus": { "type": "string", "enum": ["active", "suspended"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "subscriptionTier", "accountStatus", "department", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and notification preferences owned exclusively by the user or Admin Master.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "pushEnabled": { "type": "boolean" },
+        "reminderLeadMinutes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "pushEnabled", "reminderLeadMinutes", "updatedAt"]
+    },
+    "AccountInvite": {
+      "title": "AccountInvite",
+      "description": "Pre-provisioned account role assignment created by Admin Master.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["pelajar", "mahasiswa", "instruktur", "dosen", "staff", "admin_master"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "accountStatus": { "type": "string", "enum": ["pending", "claimed", "suspended"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "department", "accountStatus", "createdBy", "claimedByUid", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Instructor monthly subscription plan and quota state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "planId": { "type": "string", "enum": ["starter", "pro", "enterprise"] },
+        "planName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priceMonthly": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["free", "qris", "va_bca", "card", "ewallet"] },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "maxCourses": { "type": "number" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "planId", "planName", "priceMonthly", "paymentMethod", "status", "maxCourses", "expiresAt", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Simulated monthly subscription invoice record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "planName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["paid"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceNumber", "planName", "amount", "paymentMethod", "status", "createdAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Universal learning course across any discipline.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "subtitle": { "type": "string", "minLength": 3, "maxLength": 220 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "level": { "type": "string", "enum": ["Dasar", "Menengah", "Mahir"] },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "published": { "type": "boolean" },
+        "materialCount": { "type": "number" },
+        "maxQuota": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "description", "category", "level", "thumbnailUrl", "instructorId", "instructorName", "published", "materialCount", "createdAt", "updatedAt"]
+    },
+    "CourseQuota": {
+      "title": "CourseQuota",
+      "description": "Live seat capacity and enrolled participant count per course.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "maxQuota": { "type": "number" },
+        "enrolledCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "instructorId", "maxQuota", "enrolledCount", "updatedAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Structured course module with downloadable study asset.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "contentMarkdown": { "type": "string", "minLength": 10, "maxLength": 15000 },
+        "fileName": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "fileType": { "type": "string", "enum": ["PDF", "Markdown", "Worksheet", "Slide"] },
+        "fileSizeLabel": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "orderIndex": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "deadlineAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "instructorId", "title", "summary", "contentMarkdown", "fileName", "fileType", "fileSizeLabel", "orderIndex", "durationMinutes", "createdAt", "updatedAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Online multiple-choice quiz bound to a course.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "durationMinutes": { "type": "number" },
+        "passingScore": { "type": "number" },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "instructorId", "title", "description", "durationMinutes", "passingScore", "questions", "createdAt", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Student quiz attempt record with per-question analytics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quizId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "score": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "correctCount": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "durationSeconds": { "type": "number" },
+        "answers": { "type": "array" },
+        "wrongQuestionIndices": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "courseId", "quizId", "instructorId", "score", "passed", "correctCount", "totalQuestions", "durationSeconds", "answers", "wrongQuestionIndices", "createdAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student course enrollment with instructor/admin approval workflow and sequential completion progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completedMaterialIds": { "type": "array" },
+        "downloadedMaterialIds": { "type": "array" },
+        "bestQuizScore": { "type": "number" },
+        "progressPercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending_approval", "in_progress", "completed", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewNote": { "type": "string", "maxLength": 300 },
+        "enrolledAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "courseId", "instructorId", "completedMaterialIds", "downloadedMaterialIds", "bestQuizScore", "progressPercent", "status", "enrolledAt", "updatedAt"]
+    },
+    "ExamSchedule": {
+      "title": "ExamSchedule",
+      "description": "Upcoming scheduled online examination for push reminder notifications.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "durationMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "courseTitle", "instructorId", "title", "scheduledAt", "durationMinutes", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "User exam reminder and platform notification inbox item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "examId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "type": { "type": "string", "enum": ["exam_reminder", "quiz_result", "forum_reply", "subscription", "certificate_issued", "enrollment_approved", "enrollment_rejected"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "type", "read", "createdAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Automatically issued digital completion certificate when a student completes 100% of course materials.",
+      "type": "object",
+      "properties": {
+        "certificateNumber": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "verificationCode": { "type": "string", "minLength": 8, "maxLength": 64 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "recipientRole": { "type": "string", "enum": ["pelajar", "mahasiswa", "instruktur", "dosen", "staff", "admin_master"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "courseCategory": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "courseLevel": { "type": "string", "enum": ["Dasar", "Menengah", "Mahir"] },
+        "instructorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "instructorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "totalMaterials": { "type": "number" },
+        "completedMaterials": { "type": "number" },
+        "bestQuizScore": { "type": "number" },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["certificateNumber", "verificationCode", "userId", "recipientName", "recipientRole", "department", "courseId", "courseTitle", "courseCategory", "courseLevel", "instructorId", "instructorName", "totalMaterials", "completedMaterials", "bestQuizScore", "issuedAt"]
+    },
+    "CertificateVerification": {
+      "title": "CertificateVerification",
+      "description": "Public QR-scannable authenticity proof keyed strictly by verificationCode without PII.",
+      "type": "object",
+      "properties": {
+        "certificateNumber": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "verificationCode": { "type": "string", "minLength": 8, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "recipientRole": { "type": "string", "enum": ["pelajar", "mahasiswa", "instruktur", "dosen", "staff", "admin_master"] },
+        "department": { "type": "string", "maxLength": 100 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "courseCategory": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "courseLevel": { "type": "string", "enum": ["Dasar", "Menengah", "Mahir"] },
+        "instructorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "totalMaterials": { "type": "number" },
+        "completedMaterials": { "type": "number" },
+        "bestQuizScore": { "type": "number" },
+        "status": { "type": "string", "enum": ["valid", "revoked"] },
+        "issuedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["certificateNumber", "verificationCode", "recipientName", "recipientRole", "department", "courseId", "courseTitle", "courseCategory", "courseLevel", "instructorName", "totalMaterials", "completedMaterials", "bestQuizScore", "status", "issuedAt"]
+    },
+    "ForumThread": {
+      "title": "ForumThread",
+      "description": "User discussion forum thread linked to a course or general topic.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorRole": { "type": "string", "enum": ["pelajar", "mahasiswa", "instruktur", "dosen", "staff", "admin_master", "student", "instructor"] },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "body": { "type": "string", "minLength": 6, "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "upvotes": { "type": "number" },
+        "upvoterIds": { "type": "array" },
+        "replyCount": { "type": "number" },
+        "bestReplyId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorRole", "courseId", "courseTitle", "title", "body", "status", "upvotes", "upvoterIds", "replyCount", "createdAt", "updatedAt"]
+    },
+    "ForumReply": {
+      "title": "ForumReply",
+      "description": "Reply to a forum discussion thread.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorRole": { "type": "string", "enum": ["pelajar", "mahasiswa", "instruktur", "dosen", "staff", "admin_master", "student", "instructor"] },
+        "body": { "type": "string", "minLength": 2, "maxLength": 2500 },
+        "isBestAnswer": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "authorId", "authorName", "authorRole", "body", "isBestAnswer", "createdAt"]
+    },
+    "ApiKeyRecord": {
+      "title": "ApiKeyRecord",
+      "description": "REST API key metadata for external LMS synchronization.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "keyPrefix": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "keyToken": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "scope": { "type": "string", "enum": ["read", "read_write"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "keyPrefix", "keyToken", "scope", "active", "createdAt"]
+    },
+    "SyncLog": {
+      "title": "SyncLog",
+      "description": "Audit log of external LMS synchronization actions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "endpoint": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "direction": { "type": "string", "enum": ["inbound", "outbound"] },
+        "targetSystem": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "recordsSynced": { "type": "number" },
+        "status": { "type": "string", "enum": ["success", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "endpoint", "direction", "targetSystem", "recordsSynced", "status", "createdAt"]
+    },
+    "EventItem": {
+      "title": "EventItem",
+      "description": "Live webinar, ILT session, mentoring, or consultation event with Google Meet link.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["Webinar", "Live Class (ILT)", "Mentoring", "Konsultasi", "Workshop"] },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "facilitatorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "meetUrl": { "type": "string", "minLength": 10, "maxLength": 500 },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "durationMinutes": { "type": "number" },
+        "capacity": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "courseId", "courseTitle", "hostId", "hostName", "facilitatorName", "meetUrl", "scheduledAt", "durationMinutes", "capacity", "createdAt", "updatedAt"]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "User registration, Google Meet attendance tracking, and feedback for an event.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventTitle": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "status": { "type": "string", "enum": ["registered", "attending", "absent"] },
+        "feedbackRating": { "type": "number" },
+        "feedbackComment": { "type": "string", "maxLength": 500 },
+        "registeredAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "eventId", "hostId", "eventTitle", "status", "feedbackRating", "feedbackComment", "registeredAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public profiles with role separation (pelajar, mahasiswa, instruktur, dosen, staff, admin_master)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII and notification preferences accessible only to owner or Admin Master."
+    },
+    "/accountInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/AccountInvite" },
+      "description": "Admin Master provisioned account role assignments."
+    },
+    "/subscriptions/{userId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Monthly instructor subscription plans keyed by userId."
+    },
+    "/subscriptions/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoice history for instructor subscriptions."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Universal LMS courses."
+    },
+    "/courseQuotas/{courseId}": {
+      "schema": { "$ref": "#/entities/CourseQuota" },
+      "description": "Live class seat quota and enrolled count for direct quota-based enrollment."
+    },
+    "/courses/{courseId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "Downloadable study materials inside each course."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Online quizzes per course."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Student quiz attempts and per-question metrics."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Student enrollment and course completion progress."
+    },
+    "/examSchedules/{examId}": {
+      "schema": { "$ref": "#/entities/ExamSchedule" },
+      "description": "Upcoming exam schedules for push reminders."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "User notification inbox."
+    },
+    "/forumThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/ForumThread" },
+      "description": "User forum discussion threads."
+    },
+    "/forumThreads/{threadId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ForumReply" },
+      "description": "Replies under a forum discussion thread."
+    },
+    "/apiKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/ApiKeyRecord" },
+      "description": "REST API keys for external LMS integration."
+    },
+    "/syncLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SyncLog" },
+      "description": "Audit logs of external LMS synchronization calls."
+    },
+    "/certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Issued digital completion certificates keyed by {userId}_{courseId}."
+    },
+    "/certificateVerifications/{verificationCode}": {
+      "schema": { "$ref": "#/entities/CertificateVerification" },
+      "description": "Publicly queryable (single get only, no list) QR verification records keyed by verificationCode."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventItem" },
+      "description": "Live LMS events, webinars, mentoring, and ILT Google Meet sessions."
+    },
+    "/eventRegistrations/{regId}": {
+      "schema": { "$ref": "#/entities/EventRegistration" },
+      "description": "Participant registrations, Google Meet attendance status, and session feedback."
+    }
+  }
+}
