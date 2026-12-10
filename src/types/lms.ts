@@ -10,7 +10,7 @@ export type AccountStatus = 'active' | 'suspended';
 export type InviteStatus = 'pending' | 'claimed' | 'suspended';
 export type SubscriptionTier = 'none' | 'starter' | 'pro' | 'enterprise';
 export type CourseLevel = 'Dasar' | 'Menengah' | 'Mahir';
-export type MaterialFileType = 'PDF' | 'Markdown' | 'Worksheet' | 'Slide';
+export type MaterialFileType = 'PDF' | 'Markdown' | 'Worksheet' | 'Slide' | 'PPTX' | 'DOCX';
 export type PaymentMethod = 'free' | 'qris' | 'va_bca' | 'card' | 'ewallet';
 export type NotificationType =
   | 'exam_reminder'
@@ -191,6 +191,16 @@ export interface Material {
   orderIndex: number;
   durationMinutes: number;
   deadlineAt?: string;
+  videoUrl?: string;
+  chapterNumber?: number;
+  chapterTitle?: string;
+  subPartCode?: string;
+  requiredAssignmentId?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  attachmentMimeType?: string;
+  attachmentSizeLabel?: string;
+  contentHtml?: string;
 }
 
 export interface QuizQuestion {
@@ -199,6 +209,27 @@ export interface QuizQuestion {
   options: string[];
   correctIndex: number;
   explanation: string;
+}
+
+export interface ModuleQuiz {
+  id: string;
+  courseId: string;
+  chapterNumber: number;
+  title: string;
+  description: string;
+  passingScore: number;
+  questions: QuizQuestion[];
+}
+
+export interface ModuleQuizResult {
+  quizId: string;
+  chapterNumber: number;
+  score: number;
+  passed: boolean;
+  correctCount: number;
+  totalQuestions: number;
+  answers: number[];
+  completedAtIso: string;
 }
 
 export interface Quiz {
@@ -237,6 +268,7 @@ export interface Enrollment {
   instructorId: string;
   completedMaterialIds: string[];
   downloadedMaterialIds: string[];
+  moduleQuizResults?: Record<string, ModuleQuizResult>;
   bestQuizScore: number;
   progressPercent: number;
   status: EnrollmentStatus;
@@ -335,6 +367,12 @@ export interface CertificateRecord {
   totalMaterials: number;
   completedMaterials: number;
   bestQuizScore: number;
+  totalAssignments?: number;
+  completedAssignments?: number;
+  totalModuleQuizzes?: number;
+  passedModuleQuizzes?: number;
+  predicate?: string;
+  completedModuleTitles?: string[];
   issuedAtIso: string;
 }
 
@@ -352,6 +390,11 @@ export interface CertificateVerificationRecord {
   totalMaterials: number;
   completedMaterials: number;
   bestQuizScore: number;
+  totalAssignments?: number;
+  completedAssignments?: number;
+  totalModuleQuizzes?: number;
+  passedModuleQuizzes?: number;
+  predicate?: string;
   status: 'valid' | 'revoked';
   issuedAtIso: string;
 }
@@ -397,6 +440,7 @@ export interface EventRegistration {
 }
 
 export type AppView =
+  | 'lik_profile'
   | 'dashboard'
   | 'catalog'
   | 'course_detail'
@@ -409,3 +453,46 @@ export type AppView =
   | 'api_console'
   | 'admin_console'
   | 'profile';
+
+export interface Assignment {
+  id: string;
+  courseId: string;
+  instructorId: string;
+  title: string;
+  description: string;
+  dueDateIso: string;
+  maxScore: number;
+  submissionFormat: 'link_or_file' | 'pitch_deck' | 'code_repo';
+  createdAtIso: string;
+}
+
+export interface AssignmentSubmission {
+  id: string;
+  assignmentId: string;
+  courseId: string;
+  userId: string;
+  userName: string;
+  userEmail?: string;
+  workUrl: string;
+  notes: string;
+  submittedAtIso: string;
+  score?: number;
+  status: 'submitted' | 'reviewed' | 'needs_revision';
+  feedback?: string;
+  gradedAtIso?: string;
+  gradedBy?: string;
+}
+
+export interface AiChatMessage {
+  id: string;
+  sender: 'user' | 'assistant';
+  text: string;
+  timestamp: string;
+}
+
+export interface AiGeneratedQuestion {
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}

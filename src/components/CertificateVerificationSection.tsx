@@ -63,7 +63,7 @@ export const CertificateVerificationSection: React.FC<CertificateVerificationSec
             <span>Portal Verifikasi Keaslian Sertifikat Publik</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Cek Keaslian Sertifikat Digital CendekiaHub
+            Cek Keaslian Sertifikat Digital LIK Academy (By HIPMI PT ITG)
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             Pindai QR Code pada sertifikat digital atau masukkan kode verifikasi (contoh:{' '}
@@ -122,10 +122,17 @@ export const CertificateVerificationSection: React.FC<CertificateVerificationSec
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 whitespace-nowrap">
-                  <Award className="w-4 h-4" />
-                  {result.completedMaterials}/{result.totalMaterials} Modul (100%)
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 whitespace-nowrap">
+                    <Award className="w-4 h-4" />
+                    {result.completedMaterials}/{result.totalMaterials} Bagian (100%)
+                  </span>
+                  {result.predicate && (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      {result.predicate}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -158,8 +165,19 @@ export const CertificateVerificationSection: React.FC<CertificateVerificationSec
                     {new Date(result.issuedAtIso).toLocaleDateString('id-ID', {
                       dateStyle: 'long',
                     })}
-                    {result.bestQuizScore > 0 ? ` · Nilai Kuis ${result.bestQuizScore}/100` : ''}
+                    {result.bestQuizScore > 0 ? ` · Ujian Akhir ${result.bestQuizScore}/100` : ''}
                   </p>
+                  {((result.totalModuleQuizzes ?? 0) > 0 || (result.totalAssignments ?? 0) > 0) && (
+                    <p className="text-emerald-700 font-medium mt-1">
+                      {(result.totalModuleQuizzes ?? 0) > 0 &&
+                        `Kuis Modul ${result.passedModuleQuizzes ?? 0}/${result.totalModuleQuizzes} Lulus`}
+                      {(result.totalModuleQuizzes ?? 0) > 0 &&
+                        (result.totalAssignments ?? 0) > 0 &&
+                        ' · '}
+                      {(result.totalAssignments ?? 0) > 0 &&
+                        `Tugas ${result.completedAssignments ?? 0}/${result.totalAssignments} Selesai`}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

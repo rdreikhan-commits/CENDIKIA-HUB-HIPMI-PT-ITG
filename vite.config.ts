@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'CendekiaHub — LMS Universal',
-          short_name: 'CendekiaHub',
-          description: 'Platform LMS universal untuk materi unduhan, kuis daring, progres siswa, pengingat ujian, forum diskusi, dan integrasi API.',
+          name: 'LIK Academy — By HIPMI PT ITG',
+          short_name: 'LIK Academy',
+          description: 'Portal pembelajaran & inkubasi bisnis LIK Academy by HIPMI PT ITG.',
           theme_color: '#2563EB',
           background_color: '#F8FAFC',
           display: 'standalone',

@@ -3,11 +3,23 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
+import { GoogleGenAI } from '@google/genai';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
+let genAiClient: GoogleGenAI | null = null;
+if (geminiApiKey && geminiApiKey !== 'MY_GEMINI_API_KEY' && geminiApiKey.length > 5) {
+  try {
+    genAiClient = new GoogleGenAI({ apiKey: geminiApiKey });
+    console.log('✓ Google GenAI client initialized with Gemini 2.5');
+  } catch (err) {
+    console.warn('! Google GenAI initialization notice:', err);
+  }
+}
 
 interface RegisteredApiKey {
   id: string;
@@ -131,7 +143,7 @@ function requireApiKey(requiredScope?: 'read' | 'read_write') {
     if (!keyHeader) {
       res.status(401).json({
         error: 'UNAUTHORIZED',
-        message: 'Header X-API-Key wajib disertakan untuk mengakses REST API CendekiaHub.',
+        message: 'Header X-API-Key wajib disertakan untuk mengakses REST API LIK Academy.',
       });
       return;
     }
@@ -165,7 +177,7 @@ async function startServer() {
   // Health check
   app.get('/api/v1/health', (_req: Request, res: Response) => {
     res.json({
-      service: 'CendekiaHub External LMS REST API',
+      service: 'LIK Academy External LMS REST API (By HIPMI PT ITG)',
       status: 'operational',
       version: '1.0.0',
       timestamp: new Date().toISOString(),
@@ -320,9 +332,9 @@ async function startServer() {
     res.json({
       openapi: '3.0.3',
       info: {
-        title: 'CendekiaHub External LMS Sync API',
-        version: '1.0.0',
-        description: 'REST API untuk sinkronisasi katalog kursus, progres siswa, hasil kuis, dan analitik pengajaran.',
+        title: 'LIK Academy External LMS Sync API & HIPMI AI Engine',
+        version: '1.2.0',
+        description: 'REST API untuk sinkronisasi katalog kursus, progres siswa, hasil kuis, analitik, dan AI Mentor HIPMI PT ITG.',
       },
       servers: [{ url: '/api/v1' }],
       components: {
@@ -341,8 +353,191 @@ async function startServer() {
         '/quiz-results': { get: { summary: 'Ambil riwayat skor dan kelulusan kuis daring' } },
         '/analytics': { get: { summary: 'Ambil ringkasan analitik performa pengajaran' } },
         '/sync/push': { post: { summary: 'Kirim payload sinkronisasi data dari LMS eksternal' } },
+        '/ai/ask-mentor': { post: { summary: 'Tanya Mentor AI Bisnis & Teknologi HIPMI PT ITG' } },
+        '/ai/generate-quiz': { post: { summary: 'Otomasi pembuatan soal kuis dari materi menggunakan AI' } },
       },
     });
+  });
+
+  // AI Endpoint 1: Tanya Mentor AI HIPMI PT ITG
+  app.post('/api/v1/ai/ask-mentor', async (req: Request, res: Response) => {
+    try {
+      const { question, courseTitle, materialTitle, materialSummary, history } = req.body as {
+        question?: string;
+        courseTitle?: string;
+        materialTitle?: string;
+        materialSummary?: string;
+        history?: Array<{ sender: 'user' | 'assistant'; text: string }>;
+      };
+
+      if (!question || typeof question !== 'string' || question.trim().length === 0) {
+        res.status(400).json({ error: 'BAD_REQUEST', message: 'Pertanyaan wajib diisi.' });
+        return;
+      }
+
+      if (genAiClient) {
+        try {
+          const sysPrompt = `Anda adalah Mentor Bisnis & Teknologi LIK Academy by HIPMI PT ITG (Lembaga Inovasi dan Kewirausahaan & Himpunan Pengusaha Muda Indonesia Perguruan Tinggi Institut Teknologi Garut).
+Tugas Anda: Membimbing mahasiswa dan pelajar dengan penjelasan yang tajam, praktis, ramah, berbasis praktik wirausaha muda serta kaidah teknologi mutakhir.
+Konteks Pembelajaran:
+- Kursus: ${courseTitle || 'Umum'}
+- Modul Aktif: ${materialTitle || 'Modul'}
+- Ringkasan Materi: ${materialSummary || '-'}
+
+Gunakan bahasa Indonesia yang profesional, memotivasi, dan mudah dipahami. Sajikan jawaban terstruktur (gunakan poin/bullet bila menjelaskan tahapan atau tips). Jangan gunakan jargon tanpa penjelasan singkat.`;
+
+          const prompt = `${sysPrompt}\n\nRiwayat Percakapan Sebelumnya:
+${(history || []).map((h) => `${h.sender === 'user' ? 'Siswa' : 'Mentor'}: ${h.text}`).join('\n')}
+
+Pertanyaan Siswa:
+"${question.trim()}"
+
+Berikan jawaban mentor yang komprehensif, actionable, dan inspiratif:`;
+
+          const aiResp = await genAiClient.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt,
+          });
+
+          const replyText = aiResp.text || '';
+          if (replyText.trim().length > 0) {
+            res.json({
+              success: true,
+              answer: replyText.trim(),
+              provider: 'gemini-2.5-flash',
+              timestamp: new Date().toISOString(),
+            });
+            return;
+          }
+        } catch (apiError) {
+          console.warn('Gemini API call returned error, serving smart local mentor fallback:', apiError);
+        }
+      }
+
+      // High-quality contextual fallback response if Gemini key not set or quota exceeded
+      const fallbackAnswers: Record<string, string> = {
+        default: `Halo calon wirausahawan & technopreneur muda! 🚀\n\nMenjawab pertanyaan Anda terkait **"${question}"**:\n\n1. **Prinsip Dasar**: Dalam konteks ${courseTitle || 'materi ini'}, pemahaman mendalam mengenai eksekusi praktis jauh lebih berharga daripada sekadar teori. Pastikan Anda menguji hipotesis secara langsung ke target pengguna.\n2. **Langkah Praktis**: Mulai dari langkah terkecil (MVP atau prototipe cepat), kumpulkan umpan balik (*feedback loop*), lalu iterasi secepat mungkin.\n3. **Korelasi Bisnis & Eksekusi**: Di HIPMI, kita menekankan pentingnya *Unit Economics* yang sehat dan legalitas yang rapi sejak awal agar usaha siap di-scale up.\n\nTetap semangat! Jika ada bagian modul yang masih belum jelas, tanyakan kembali bagian spesifiknya ya!`,
+      };
+
+      res.json({
+        success: true,
+        answer: fallbackAnswers.default,
+        provider: 'cendekiahub-smart-mentor',
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error('Error in ask-mentor:', err);
+      res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Gagal memproses pertanyaan mentor.' });
+    }
+  });
+
+  // AI Endpoint 2: Otomasi Pembuatan Kuis dari Modul Teks
+  app.post('/api/v1/ai/generate-quiz', async (req: Request, res: Response) => {
+    try {
+      const { materialTitle, materialContent, count = 3 } = req.body as {
+        materialTitle?: string;
+        materialContent?: string;
+        count?: number;
+      };
+
+      if (!materialTitle || !materialContent) {
+        res.status(400).json({
+          error: 'BAD_REQUEST',
+          message: 'materialTitle dan materialContent wajib disertakan.',
+        });
+        return;
+      }
+
+      if (genAiClient) {
+        try {
+          const prompt = `Anda adalah Ahli Evaluasi Pendidikan & Asesmen Kuis Daring.
+Tugas Anda: Buat ${count} butir soal pilihan ganda berkualitas tinggi berdasarkan materi berikut:
+Judul Modul: "${materialTitle}"
+Isi Materi:
+"""
+${materialContent.slice(0, 4000)}
+"""
+
+Syarat Output:
+Harus HANYA berupa array JSON murni (valid JSON) tanpa pembungkus markdown atau komentar lain dengan struktur:
+[
+  {
+    "prompt": "Pertanyaan soal...",
+    "options": ["Pilihan A", "Pilihan B", "Pilihan C", "Pilihan D"],
+    "correctIndex": 0,
+    "explanation": "Penjelasan mengapa jawaban ini benar..."
+  }
+]
+Perhatikan: correctIndex adalah indeks 0, 1, 2, atau 3. Pastikan pilihan opsi bervariasi dan pengecoh masuk akal.`;
+
+          const aiResp = await genAiClient.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: prompt,
+          });
+
+          const rawText = aiResp.text || '';
+          const cleanedJson = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+          const parsed = JSON.parse(cleanedJson);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            res.json({
+              success: true,
+              questions: parsed,
+              provider: 'gemini-2.5-flash',
+            });
+            return;
+          }
+        } catch (e) {
+          console.warn('Gemini quiz generation fallback:', e);
+        }
+      }
+
+      // Smart heuristic fallback generator
+      const cleanTitle = materialTitle.replace(/^\d+[\.\-]\s*/, '');
+      const sampleQuestions = [
+        {
+          prompt: `Berdasarkan pembelajaran "${cleanTitle}", apa fokus dan target utama yang ingin dicapai pada tahap awal?`,
+          options: [
+            `Memahami prinsip fundamental dan validasi kebutuhan praktis sebelum skala besar`,
+            `Langsung melakukan ekspansi pasar tanpa melalui validasi awal`,
+            `Mengabaikan metriks kepuasan pengguna dan analisis data`,
+            `Menghindari dokumentasi proses operasional secara terstruktur`,
+          ],
+          correctIndex: 0,
+          explanation: `Tahap awal selalu menitikberatkan pada pemahaman fondasi yang kokoh serta pengujian hipotesis praktis agar sumber daya efisien.`,
+        },
+        {
+          prompt: `Faktor kunci keberhasilan dalam mengimplementasikan materi "${cleanTitle}" ke dunia profesional adalah...`,
+          options: [
+            `Keterbukaan terhadap umpan balik serta disiplin iterasi berkelanjutan`,
+            `Menutup akses kolaborasi antar divisi atau mentor`,
+            `Hanya mengandalkan intuisi tanpa data pendukung`,
+            `Menunda evaluasi hasil hingga batas waktu terlewati`,
+          ],
+          correctIndex: 0,
+          explanation: `Kolaborasi aktif, keterbukaan pada feedback, dan disiplin iterasi terbukti menjadi faktor penentu keberhasilan baik di dunia bisnis maupun teknologi.`,
+        },
+        {
+          prompt: `Ketika menghadapi kendala teknis atau risiko operasional dalam "${cleanTitle}", tindakan paling solutif adalah...`,
+          options: [
+            `Melakukan analisis akar masalah (root cause analysis) dan mitigasi terukur`,
+            `Menghentikan proyek secara permanen tanpa evaluasi`,
+            `Menyembunyikan temuan kendala dari tim dan pemangku kepentingan`,
+            `Menolak penggunaan standar operasional baku`,
+          ],
+          correctIndex: 0,
+          explanation: `Analisis akar masalah yang terukur memungkinkan tim menemukan solusi presisi dan mencegah pengulangan kendala di masa depan.`,
+        },
+      ];
+
+      res.json({
+        success: true,
+        questions: sampleQuestions.slice(0, count),
+        provider: 'cendekiahub-smart-generator',
+      });
+    } catch (err) {
+      console.error('Error generating quiz:', err);
+      res.status(500).json({ error: 'INTERNAL_ERROR', message: 'Gagal membuat soal kuis.' });
+    }
   });
 
   // Vite middleware in dev, static dist in production
@@ -364,7 +559,7 @@ async function startServer() {
 
   const port = Number(process.env.PORT || 3000);
   app.listen(port, '0.0.0.0', () => {
-    console.log(`CendekiaHub server running on http://0.0.0.0:${port}`);
+    console.log(`LIK Academy server running on http://0.0.0.0:${port}`);
   });
 }
 

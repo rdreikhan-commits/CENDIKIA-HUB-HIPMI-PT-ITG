@@ -1,9 +1,22 @@
 import { Material } from '../types/lms';
 
 export function downloadMaterialFile(material: Material, courseTitle: string): void {
+  if (material.attachmentUrl) {
+    const anchor = document.createElement('a');
+    anchor.href = material.attachmentUrl;
+    anchor.download = material.attachmentName || material.fileName || `${material.title}`;
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    return;
+  }
+
   let content = '';
   let mimeType = 'text/markdown;charset=utf-8';
   let fileName = material.fileName;
+  const rawBody = material.contentHtml || material.contentMarkdown;
 
   if (material.fileType === 'Worksheet' || fileName.endsWith('.csv')) {
     mimeType = 'text/csv;charset=utf-8';
@@ -17,17 +30,19 @@ export function downloadMaterialFile(material: Material, courseTitle: string): v
       `"2","Latihan Konsep Kunci","Belum","Catat poin penting untuk kuis"`,
       `"3","Referensi Materi","Belum","Unduh dan tinjau kembali"`,
     ].join('\n');
-  } else if (material.fileType === 'PDF') {
+  } else if (material.fileType === 'PDF' || material.contentHtml) {
     // Generate a clean standalone HTML study document that opens/saves cleanly with complete offline content
     mimeType = 'text/html;charset=utf-8';
     if (!fileName.endsWith('.html')) {
-      fileName = fileName.replace(/\.pdf$/i, '') + '-CendekiaHub.html';
+      fileName = fileName.replace(/\.(pdf|md|pptx|docx)$/i, '') + '-LIK-Academy.html';
     }
-    const escapedContent = material.contentMarkdown
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\n/g, '<br/>');
+    const formattedBody = material.contentHtml
+      ? material.contentHtml
+      : rawBody
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br/>');
     content = `<!doctype html>
 <html lang="id">
 <head>
@@ -42,13 +57,13 @@ export function downloadMaterialFile(material: Material, courseTitle: string): v
 </head>
 <body>
   <h1>${material.title}</h1>
-  <div class="meta">Kursus: ${courseTitle} · Estimasi: ${material.durationMinutes} menit · CendekiaHub LMS</div>
+  <div class="meta">Kursus: ${courseTitle} · Estimasi: ${material.durationMinutes} menit · LIK Academy by HIPMI PT ITG</div>
   <p><strong>Ringkasan:</strong> ${material.summary}</p>
-  <div class="box">${escapedContent}</div>
+  <div class="box">${formattedBody}</div>
 </body>
 </html>`;
   } else {
-    content = `# ${material.title}\n\nKursus: ${courseTitle}\nEstimasi Durasi: ${material.durationMinutes} menit\n\n> ${material.summary}\n\n${material.contentMarkdown}\n`;
+    content = `# ${material.title}\n\nKursus: ${courseTitle}\nEstimasi Durasi: ${material.durationMinutes} menit\n\n> ${material.summary}\n\n${rawBody}\n`;
   }
 
   const blob = new Blob([content], { type: mimeType });
@@ -81,7 +96,7 @@ export function exportAnalyticsCsv(
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `laporan-performa-cendekiahub-${new Date().toISOString().slice(0, 10)}.csv`;
+  anchor.download = `laporan-performa-lik-academy-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

@@ -1,12 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Award,
+  BookOpen,
   CheckCircle2,
+  ChevronRight,
+  Clock,
   ExternalLink,
+  GraduationCap,
   KeyRound,
+  LayoutGrid,
   Plus,
   Save,
+  Search,
+  Shield,
+  ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  TrendingUp,
   UserCheck,
   UserPlus,
   Users,
@@ -22,6 +33,7 @@ import {
   ROLE_LABELS,
   UserProfile,
 } from '../types/lms';
+import { KNOWN_TEST_ACCOUNTS } from '../data/mockAccounts';
 
 interface AdminMasterConsoleViewProps {
   currentUserId?: string;
@@ -47,12 +59,11 @@ interface AdminMasterConsoleViewProps {
 }
 
 const ALL_ROLES: NormalizedRole[] = [
+  'admin_master',
   'dosen',
   'instruktur',
   'mahasiswa',
   'pelajar',
-  'staff',
-  'admin_master',
 ];
 
 const FEATURE_MATRIX: Array<{
@@ -66,43 +77,36 @@ const FEATURE_MATRIX: Array<{
     role: 'pelajar',
     portalName: 'Portal Pelajar',
     target: 'Siswa sekolah & pembelajar umum',
-    features: 'Dashboard progres, unduh materi, kuis daring, pengingat ujian, sertifikat, forum',
-    subscriptionNote: 'Opsional upgrade ke Instruktur',
+    features: 'Dashboard progres, unduh materi, kuis modul & ujian akhir, pengingat ujian, sertifikat PDF ber-QR, forum',
+    subscriptionNote: 'Akses penuh gratis katalog & sertifikat',
   },
   {
     role: 'mahasiswa',
     portalName: 'Portal Akademik Mahasiswa',
-    target: 'Mahasiswa perguruan tinggi',
-    features: 'Ringkasan SKS ekuivalen, simulasi IPK kuis, jadwal UTS/UAS, unduh transkrip akademik',
-    subscriptionNote: 'Akses akademik penuh',
+    target: 'Mahasiswa perguruan tinggi ITG',
+    features: 'Ringkasan SKS ekuivalen, simulasi IPK kuis, jadwal UTS/UAS, unduh transkrip & sertifikat PDF resmi',
+    subscriptionNote: 'Akses akademik penuh institusi',
   },
   {
     role: 'dosen',
     portalName: 'Workspace Dosen',
-    target: 'Dosen institusi / kampus resmi',
-    features: 'Terbit mata kuliah & kuis tanpa batas langganan, analitik kelas, jadwal ujian, API Siakad',
-    subscriptionNote: 'Bebas biaya langganan (Institusional)',
+    target: 'Dosen institusi & pembina HIPMI',
+    features: 'Terbit mata kuliah & kuis tanpa batas, AI Quiz Generator ✨, penilaian tugas mahasiswa, event Meet',
+    subscriptionNote: 'Bebas biaya (Institusional)',
   },
   {
     role: 'instruktur',
-    portalName: 'Studio Kreator Instruktur',
-    target: 'Pengajar kursus independen',
-    features: 'Studio Instruktur sesuai kuota paket bulanan, analitik peserta, katalog & forum',
-    subscriptionNote: 'Menggunakan paket bulanan (Pemula/Pro/Enterprise)',
-  },
-  {
-    role: 'staff',
-    portalName: 'Panel Staf Akademik',
-    target: 'Operator & admin operasional kampus',
-    features: 'Penjadwalan ujian terpusat, moderasi forum diskusi, integrasi sinkronisasi REST API',
-    subscriptionNote: 'Tidak perlu langganan',
+    portalName: 'Studio Pengajar & Mentor',
+    target: 'Pengajar kursus & mentor bisnis HIPMI',
+    features: 'Studio Instruktur & kuota kelas tak terbatas, susun modul/kuis, analitik peserta, penilaian tugas',
+    subscriptionNote: 'Akses penuh gratis (Tanpa langganan)',
   },
   {
     role: 'admin_master',
     portalName: 'Konsol Admin Master',
-    target: 'Pengendali utama sistem',
-    features: 'Buat akun semua peran, atur kuota kelas institusional, ubah hak akses & suspensi akun',
-    subscriptionNote: 'Hak akses penuh',
+    target: 'Pengendali utama sistem LIK Academy',
+    features: 'Penerbitan akun peran, kendali kuota kelas, manajemen hak akses, suspensi akun, analitik global',
+    subscriptionNote: 'Hak akses otoritas penuh',
   },
 ];
 
@@ -117,6 +121,11 @@ export const AdminMasterConsoleView: React.FC<AdminMasterConsoleViewProps> = ({
   onDeleteInvite,
   onUpdateCourseQuota,
 }) => {
+  const [activeTab, setActiveTab] = useState<'quotas' | 'users' | 'provision' | 'policy'>('quotas');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<NormalizedRole | 'all'>('all');
+
+  // Account creation form state
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -128,10 +137,10 @@ export const AdminMasterConsoleView: React.FC<AdminMasterConsoleViewProps> = ({
     message: string;
   } | null>(null);
 
-  const [roleFilter, setRoleFilter] = useState<NormalizedRole | 'all'>('all');
-  const [editingDepts, setEditingDepts] = useState<Record<string, string>>({});
+  // Course quotas state
   const [quotaDrafts, setQuotaDrafts] = useState<Record<string, string>>({});
   const [savingQuotaId, setSavingQuotaId] = useState<string | null>(null);
+  const [editingDepts, setEditingDepts] = useState<Record<string, string>>({});
 
   const handleSaveQuota = async (course: Course) => {
     const fallbackQuota = courseQuotas[course.id]?.maxQuota ?? course.maxQuota ?? 50;
@@ -146,27 +155,61 @@ export const AdminMasterConsoleView: React.FC<AdminMasterConsoleViewProps> = ({
     }
   };
 
+  // Merge Firestore users with standard known test accounts if not yet populated
+  const displayUsers = useMemo(() => {
+    const map = new Map<string, UserProfile>();
+    allUsers.forEach((u) => map.set(u.uid, u));
+
+    Object.values(KNOWN_TEST_ACCOUNTS).forEach((mock) => {
+      if (!map.has(mock.uid)) {
+        map.set(mock.uid, {
+          uid: mock.uid,
+          displayName: mock.displayName,
+          photoURL: '',
+          role: mock.role,
+          subscriptionTier: mock.role === 'instruktur' ? 'pro' : 'none',
+          accountStatus: 'active',
+          department: mock.department,
+          createdBy: 'system',
+        });
+      }
+    });
+
+    return Array.from(map.values());
+  }, [allUsers]);
+
   const counts = useMemo(() => {
     const map: Record<string, number> = {
-      total: allUsers.length,
+      total: displayUsers.length,
       dosen: 0,
       instruktur: 0,
       mahasiswa: 0,
       pelajar: 0,
-      staff: 0,
       admin_master: 0,
     };
-    allUsers.forEach((u) => {
+    displayUsers.forEach((u) => {
       const r = u.role as string;
       map[r] = (map[r] || 0) + 1;
     });
     return map;
-  }, [allUsers]);
+  }, [displayUsers]);
 
   const filteredUsers = useMemo(() => {
-    if (roleFilter === 'all') return allUsers;
-    return allUsers.filter((u) => u.role === roleFilter);
-  }, [allUsers, roleFilter]);
+    let list = displayUsers;
+    if (roleFilter !== 'all') {
+      list = list.filter((u) => u.role === roleFilter);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (u) =>
+          u.displayName.toLowerCase().includes(q) ||
+          (u.department && u.department.toLowerCase().includes(q)) ||
+          u.role.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [displayUsers, roleFilter, searchQuery]);
 
   const handleProvisionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,532 +232,620 @@ export const AdminMasterConsoleView: React.FC<AdminMasterConsoleViewProps> = ({
     }
   };
 
+  const totalSeats = courses.reduce((sum, c) => {
+    const q = courseQuotas[c.id];
+    return sum + (q?.maxQuota ?? c.maxQuota ?? 50);
+  }, 0);
+
+  const totalEnrolled = courses.reduce((sum, c) => {
+    const q = courseQuotas[c.id];
+    return sum + (q?.enrolledCount ?? 0);
+  }, 0);
+
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-blue-700 mb-1.5">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Otoritas Admin Master</span>
+    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      {/* Premium Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 p-6 sm:p-8 text-white shadow-xl border border-slate-800">
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Otoritas Tertinggi Admin Master</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Konsol Kendali Ekosistem HIPMI PT ITG
+            </h1>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Kelola batas kuota pendaftaran kelas, terbitkan akun instruktur &amp; dosen, serta pantau seluruh data civitas akademika dalam satu ruang kendali terintegrasi.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Konsol Admin Master & Manajemen Akun Peran
-          </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-3xl">
-            Buat akun baru untuk Dosen, Instruktur, Mahasiswa, Pelajar, dan Staf Akademik, atur kapasitas kuota seluruh kelas, serta kelola kebijakan peran yang terisolasi.
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => setActiveTab('provision')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition-all shadow-md active:scale-95"
+            >
+              <UserPlus className="w-4 h-4" />
+              Terbitkan Akun Baru
+            </button>
+            <button
+              onClick={() => setActiveTab('quotas')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs backdrop-blur-xs border border-white/20 transition-all active:scale-95"
+            >
+              <BookOpen className="w-4 h-4" />
+              Kelola Kuota Kelas
+            </button>
+          </div>
+        </div>
+
+        {/* Ambient glow accent */}
+        <div className="absolute -right-10 -bottom-10 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      </section>
+
+      {/* 4-Stat Metric Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-blue-300 transition-all">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-medium">Total Akun Terdaftar</span>
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold text-slate-900 tabular-nums">{counts.total}</p>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {counts.admin_master} Admin Master
           </p>
         </div>
-      </div>
 
-      {/* 4-Column Summary Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Total Akun Terdaftar</span>
-            <Users className="w-4 h-4 text-blue-600" />
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-emerald-300 transition-all">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-medium">Tenaga Pengajar</span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <GraduationCap className="w-4 h-4" />
+            </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{counts.total}</p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            {counts.admin_master} Admin Master · {counts.staff} Staf
-          </p>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Tenaga Pengajar</span>
-            <UserCheck className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+          <p className="text-2xl font-bold text-slate-900 tabular-nums">
             {counts.dosen + counts.instruktur}
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            {counts.dosen} Dosen · {counts.instruktur} Instruktur
+          <p className="text-[11px] text-slate-500 mt-1">
+            {counts.dosen} Dosen · {counts.instruktur} Mentor
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Peserta Belajar</span>
-            <Users className="w-4 h-4 text-blue-600" />
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-indigo-300 transition-all">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-medium">Peserta Belajar</span>
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+          <p className="text-2xl font-bold text-slate-900 tabular-nums">
             {counts.mahasiswa + counts.pelajar}
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+          <p className="text-[11px] text-slate-500 mt-1">
             {counts.mahasiswa} Mahasiswa · {counts.pelajar} Pelajar
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Antrean Undangan</span>
-            <KeyRound className="w-4 h-4 text-amber-600" />
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:border-amber-300 transition-all">
+          <div className="flex items-center justify-between text-slate-500 mb-2">
+            <span className="text-xs font-medium">Kapasitas Kuota Kelas</span>
+            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
+            </div>
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {accountInvites.filter((i) => i.accountStatus === 'pending').length}
+          <p className="text-2xl font-bold text-slate-900 tabular-nums">
+            {totalEnrolled} <span className="text-sm font-normal text-slate-500">/ {totalSeats}</span>
           </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            Dari total {accountInvites.length} penugasan
+          <p className="text-[11px] text-emerald-600 font-medium mt-1">
+            {Math.max(0, totalSeats - totalEnrolled)} kursi tersedia
           </p>
         </div>
       </section>
 
-      {/* Account Provisioning Form */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <div className="flex items-center gap-2.5 pb-4 border-b border-slate-200">
-          <UserPlus className="w-5 h-5 text-blue-600" />
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Buat Akun Baru (Dosen, Instruktur, Mahasiswa, Pelajar & Lainnya)
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Jika kata sandi diisi (min. 6 karakter), kredensial Firebase Auth dibuat langsung tanpa mengeluarkan sesi Anda. Jika dikosongkan, peran otomatis aktif saat pengguna masuk via Google OAuth.
-            </p>
-          </div>
-        </div>
+      {/* Navigation Tabs Bar */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-xl overflow-x-auto">
+        <button
+          onClick={() => setActiveTab('quotas')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'quotas'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <BookOpen className="w-3.5 h-3.5 text-emerald-600" />
+          <span>Manajemen Kuota Kelas ({courses.length})</span>
+        </button>
 
-        {provisionResult && (
-          <div
-            className={`rounded-lg border p-3.5 text-xs leading-relaxed space-y-2 ${
-              provisionResult.status === 'error'
-                ? 'border-red-200 bg-red-50 text-red-800'
-                : provisionResult.status === 'created_with_auth'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-blue-200 bg-blue-50 text-blue-900'
-            }`}
-          >
-            <p>{provisionResult.message}</p>
-            {provisionResult.status === 'invite_queued' &&
-              provisionResult.message.includes('Firebase Console') && (
-                <a
-                  href={FIREBASE_AUTH_PROVIDERS_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-blue-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 transition-colors"
+        <button
+          onClick={() => setActiveTab('users')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'users'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Users className="w-3.5 h-3.5 text-blue-600" />
+          <span>Direktori Akun &amp; Peran ({counts.total})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('provision')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'provision'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <UserPlus className="w-3.5 h-3.5 text-indigo-600" />
+          <span>Penerbitan Akun Baru</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('policy')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+            activeTab === 'policy'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Shield className="w-3.5 h-3.5 text-slate-600" />
+          <span>Kebijakan Hak Akses Peran</span>
+        </button>
+      </div>
+
+      {/* TAB 1: MANAJEMEN KUOTA KELAS */}
+      {activeTab === 'quotas' && (
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Kapasitas &amp; Batas Kuota Seluruh Mata Kuliah
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Sistem pendaftaran peserta menggunakan kuota real-time otomatis. Anda dapat menambah atau membatasi kapasitas kursi kelas di bawah ini.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200">
+                Pendaftaran Otomatis Aktif
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {courses.map((course) => {
+              const q = courseQuotas[course.id];
+              const currentMax = q?.maxQuota ?? course.maxQuota ?? 50;
+              const enrolledCount = q?.enrolledCount ?? 0;
+              const remainingSeats = Math.max(0, currentMax - enrolledCount);
+              const isFull = enrolledCount >= currentMax;
+              const draftVal = quotaDrafts[course.id] ?? String(currentMax);
+              const isBusy = savingQuotaId === course.id;
+              const percentage = Math.min(100, Math.round((enrolledCount / currentMax) * 100));
+
+              return (
+                <div
+                  key={course.id}
+                  className="border border-slate-200 rounded-xl p-5 hover:border-emerald-300 hover:shadow-sm transition-all flex flex-col justify-between gap-4 bg-slate-50/30"
                 >
-                  <span>Aktifkan Email/Password di Firebase Console</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-          </div>
-        )}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-700">
+                        {course.category} · {course.level}
+                      </span>
+                      <span
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                          isFull
+                            ? 'bg-red-50 text-red-700 border border-red-200'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        }`}
+                      >
+                        {isFull ? 'Penuh' : `Tersisa ${remainingSeats} Kursi`}
+                      </span>
+                    </div>
 
-        <form onSubmit={(e) => void handleProvisionSubmit(e)} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <h3 className="font-bold text-slate-900 text-base leading-snug">
+                      {course.title}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Pengampu: <span className="font-medium text-slate-700">{course.instructorName}</span>
+                    </p>
+
+                    {/* Progress visual bar */}
+                    <div className="space-y-1 pt-1">
+                      <div className="flex justify-between text-[11px] text-slate-500">
+                        <span>Keterisian Kelas</span>
+                        <span className="font-semibold text-slate-700">{enrolledCount} / {currentMax} Mahasiswa ({percentage}%)</span>
+                      </div>
+                      <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                        <div
+                          className={`h-2 rounded-full transition-all duration-300 ${
+                            isFull ? 'bg-red-500' : percentage > 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-200/70">
+                    <div className="flex items-center gap-2">
+                      <label htmlFor={`quota-in-${course.id}`} className="text-xs font-medium text-slate-600">
+                        Ubah Batas:
+                      </label>
+                      <input
+                        id={`quota-in-${course.id}`}
+                        type="number"
+                        min={Math.max(1, enrolledCount)}
+                        max={5000}
+                        value={draftVal}
+                        onChange={(e) =>
+                          setQuotaDrafts((prev) => ({ ...prev, [course.id]: e.target.value }))
+                        }
+                        className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-mono font-bold text-slate-900 text-center focus:border-emerald-500 focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleSaveQuota(course)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors disabled:opacity-50 shadow-xs"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {isBusy ? 'Menyimpan...' : 'Simpan Kuota'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* TAB 2: DIREKTORI PENGGUNA & KONTROL STATUS */}
+      {activeTab === 'users' && (
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-6 space-y-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Nama Lengkap
-              </label>
+              <h2 className="text-lg font-bold text-slate-900">
+                Direktori Pengguna &amp; Manajemen Peran
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Pantau hak akses setiap pengguna, ubah departemen, atau tangguhkan akses akun jika diperlukan.
+              </p>
+            </div>
+
+            {/* Search Input */}
+            <div className="relative min-w-[240px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
-                required
-                maxLength={100}
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Contoh: Dr. Andi Wijaya, M.Kom."
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari nama, prodi, atau peran..."
+                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none bg-slate-50 focus:bg-white"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Alamat Email
-              </label>
-              <input
-                type="email"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="dosen@kampus.ac.id"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Peran Akun
-              </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as NormalizedRole)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-              >
-                {ALL_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Fakultas / Jurusan / Sekolah / Unit
-              </label>
-              <input
-                type="text"
-                maxLength={100}
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                placeholder="Contoh: Fakultas Ilmu Komputer"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Kata Sandi Awal (Opsional, min. 6 karakter)
-              </label>
-              <input
-                type="password"
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Kosongkan untuk login Google OAuth"
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50 whitespace-nowrap"
-              >
-                <Plus className="w-4 h-4" />
-                {submitting ? 'Membuat Akun...' : `Buat Akun ${ROLE_LABELS[role]}`}
-              </button>
             </div>
           </div>
 
-          <p className="text-xs text-slate-500">
-            Hak akses {ROLE_LABELS[role]}: {ROLE_DESCRIPTIONS[role]}
-          </p>
-        </form>
-      </section>
-
-      {/* Account Directory */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Direktori Akun Aktif & Kontrol Peran
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Ubah peran pengguna secara langsung atau tangguhkan akses akun bila diperlukan.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+          {/* Filter Chips */}
+          <div className="flex flex-wrap items-center gap-1.5 pb-2">
             <button
               onClick={() => setRoleFilter('all')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                 roleFilter === 'all'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              Semua ({allUsers.length})
+              Semua ({displayUsers.length})
             </button>
             {ALL_ROLES.map((r) => (
               <button
                 key={r}
                 onClick={() => setRoleFilter(r)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
                   roleFilter === r
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 {ROLE_LABELS[r]} ({counts[r] || 0})
               </button>
             ))}
           </div>
-        </div>
 
-        {filteredUsers.length === 0 ? (
-          <p className="text-xs text-slate-500 py-8 text-center border border-dashed border-slate-200 rounded-lg">
-            Belum ada akun pada filter peran ini.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2.5 pr-4 font-medium">Pengguna</th>
-                  <th className="py-2.5 pr-4 font-medium">Unit / Prodi</th>
-                  <th className="py-2.5 pr-4 font-medium">Peran</th>
-                  <th className="py-2.5 pr-4 font-medium">Status</th>
-                  <th className="py-2.5 font-medium text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((u) => {
-                  const normalized = u.role as NormalizedRole;
-                  const isSelf = u.uid === currentUserId;
-                  const deptValue =
-                    editingDepts[u.uid] !== undefined ? editingDepts[u.uid] : u.department || '';
-                  return (
-                    <tr key={u.uid} className="hover:bg-slate-50/60">
-                      <td className="py-3 pr-4">
-                        <p className="font-semibold text-slate-900">
-                          {u.displayName} {isSelf ? '(Anda)' : ''}
-                        </p>
-                        <p className="text-[11px] font-mono text-slate-400">
-                          UID {u.uid.slice(0, 10)} · Sumber: {u.createdBy || 'self'}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4">
-                        <input
-                          type="text"
-                          value={deptValue}
-                          onChange={(e) =>
-                            setEditingDepts((prev) => ({ ...prev, [u.uid]: e.target.value }))
-                          }
-                          onBlur={() => {
-                            if (deptValue !== (u.department || '')) {
-                              void onUpdateAccount(
-                                u,
-                                normalized,
-                                u.accountStatus || 'active',
-                                deptValue
-                              );
+          {filteredUsers.length === 0 ? (
+            <div className="text-center py-12 border border-dashed border-slate-200 rounded-xl">
+              <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <p className="text-xs text-slate-500 font-medium">Tidak ada akun yang sesuai dengan pencarian atau filter.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                    <th className="py-3 px-4">Nama Pengguna</th>
+                    <th className="py-3 px-4">Fakultas / Unit / Prodi</th>
+                    <th className="py-3 px-4">Peran Sistem</th>
+                    <th className="py-3 px-4">Status Akun</th>
+                    <th className="py-3 px-4 text-right">Opsi Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredUsers.map((u) => {
+                    const normalized = u.role as NormalizedRole;
+                    const isSelf = u.uid === currentUserId || u.role === 'admin_master';
+                    const deptValue =
+                      editingDepts[u.uid] !== undefined ? editingDepts[u.uid] : u.department || '';
+
+                    return (
+                      <tr key={u.uid} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                              {u.displayName.slice(0, 1).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 truncate">
+                                {u.displayName} {isSelf ? '(Anda)' : ''}
+                              </p>
+                              <p className="text-[11px] text-slate-400 font-mono truncate">
+                                UID: {u.uid.slice(0, 14)}...
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <input
+                            type="text"
+                            value={deptValue}
+                            onChange={(e) =>
+                              setEditingDepts((prev) => ({ ...prev, [u.uid]: e.target.value }))
                             }
-                          }}
-                          placeholder="Tambahkan unit..."
-                          className="w-40 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800"
-                        />
-                      </td>
-                      <td className="py-3 pr-4">
-                        <select
-                          disabled={isSelf}
-                          value={normalized}
-                          onChange={(e) =>
-                            void onUpdateAccount(
-                              u,
-                              e.target.value as NormalizedRole,
-                              u.accountStatus || 'active',
-                              deptValue
-                            )
-                          }
-                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 disabled:opacity-60"
-                        >
-                          {ALL_ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {ROLE_LABELS[r]}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span
-                          className={`font-medium ${
-                            u.accountStatus === 'suspended'
-                              ? 'text-red-600'
-                              : 'text-emerald-700'
-                          }`}
-                        >
-                          {u.accountStatus === 'suspended' ? 'Ditangguhkan' : 'Aktif'}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        {!isSelf && (
-                          <button
-                            onClick={() =>
+                            onBlur={() => {
+                              if (deptValue !== (u.department || '')) {
+                                void onUpdateAccount(
+                                  u,
+                                  normalized,
+                                  u.accountStatus || 'active',
+                                  deptValue
+                                );
+                              }
+                            }}
+                            placeholder="Isi fakultas/unit..."
+                            className="w-48 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                          />
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <select
+                            disabled={isSelf}
+                            value={normalized}
+                            onChange={(e) =>
                               void onUpdateAccount(
                                 u,
-                                normalized,
-                                u.accountStatus === 'suspended' ? 'active' : 'suspended',
+                                e.target.value as NormalizedRole,
+                                u.accountStatus || 'active',
                                 deptValue
                               )
                             }
-                            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 disabled:opacity-60 focus:border-blue-500 focus:outline-none"
+                          >
+                            {ALL_ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {ROLE_LABELS[r]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                               u.accountStatus === 'suspended'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             }`}
                           >
-                            {u.accountStatus === 'suspended' ? 'Aktifkan' : 'Tangguhkan'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                            <span className={`w-1.5 h-1.5 rounded-full ${u.accountStatus === 'suspended' ? 'bg-red-500' : 'bg-emerald-500'}`} />
+                            {u.accountStatus === 'suspended' ? 'Ditangguhkan' : 'Aktif'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          {!isSelf && (
+                            <button
+                              onClick={() =>
+                                void onUpdateAccount(
+                                  u,
+                                  normalized,
+                                  u.accountStatus === 'suspended' ? 'active' : 'suspended',
+                                  deptValue
+                                )
+                              }
+                              className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                                u.accountStatus === 'suspended'
+                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-red-50 hover:text-red-700 hover:border-red-200'
+                              }`}
+                            >
+                              {u.accountStatus === 'suspended' ? 'Aktifkan Akun' : 'Tangguhkan'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
-      {/* Pending / Claimed Account Invites */}
-      {accountInvites.length > 0 && (
-        <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      {/* TAB 3: PENERBITAN AKUN BARU */}
+      {activeTab === 'provision' && (
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm max-w-3xl">
+          <div className="flex items-start gap-4 pb-4 border-b border-slate-100">
+            <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <UserPlus className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Penerbitan Akun Baru (Dosen, Mentor &amp; Mahasiswa)
+              </h2>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                Buat kredensial akun langsung. Pengguna dapat masuk menggunakan email dan kata sandi yang Anda tentukan, atau langsung menggunakan Google OAuth dengan email yang sama.
+              </p>
+            </div>
+          </div>
+
+          {provisionResult && (
+            <div
+              className={`rounded-xl border p-4 text-xs leading-relaxed space-y-2 ${
+                provisionResult.status === 'error'
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-bold">
+                {provisionResult.status === 'error' ? <ShieldAlert className="w-4 h-4 text-red-600" /> : <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                <span>{provisionResult.message}</span>
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={(e) => void handleProvisionSubmit(e)} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nama Lengkap &amp; Gelar
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Contoh: Dr. Andi Wijaya, M.Kom."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Alamat Email Resmi
+                </label>
+                <input
+                  type="email"
+                  required
+                  maxLength={254}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@kampus.ac.id"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Peran Pengguna
+                </label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as NormalizedRole)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-900 focus:border-emerald-600 focus:outline-none"
+                >
+                  {ALL_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Fakultas / Program Studi / Divisi
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder="Contoh: Teknik Informatika / HIPMI Muda"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Kata Sandi Awal (Min. 6 Karakter)
+              </label>
+              <input
+                type="password"
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Buat kata sandi sementara untuk pengguna..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all shadow-md active:scale-95 disabled:opacity-50"
+              >
+                {submitting ? 'Memproses Penerbitan...' : `Terbitkan Akun ${ROLE_LABELS[role]}`}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {/* TAB 4: KEBIJAKAN HAK AKSES PERAN */}
+      {activeTab === 'policy' && (
+        <section className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Antrean Penugasan & Undangan Akun
+            <h2 className="text-lg font-bold text-slate-900">
+              Kebijakan Isolasi &amp; Matriks Fitur Per Peran
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Akun yang berstatus Menunggu akan langsung memperoleh peran yang ditentukan saat login menggunakan email terkait.
+            <p className="text-xs text-slate-500 mt-1">
+              Untuk menjaga integritas akademik dan kerahasiaan evaluasi, setiap peran hanya dapat melihat ruang kerja dan menu yang diotorisasi.
             </p>
           </div>
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
-            {accountInvites.map((inv) => (
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {FEATURE_MATRIX.map((mat) => (
               <div
-                key={inv.id}
-                className="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                key={mat.role}
+                className="border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-3 bg-slate-50/40"
               >
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">
-                    {inv.displayName} · <span className="font-mono text-slate-600">{inv.email}</span>
-                  </p>
-                  <p className="text-slate-500 mt-0.5">
-                    Peran: <strong className="text-slate-800">{ROLE_LABELS[inv.role]}</strong>
-                    {inv.department ? ` · ${inv.department}` : ''} · Status:{' '}
-                    <span
-                      className={
-                        inv.accountStatus === 'claimed'
-                          ? 'text-emerald-700 font-medium'
-                          : 'text-amber-700 font-medium'
-                      }
-                    >
-                      {inv.accountStatus === 'claimed' ? 'Sudah Aktif' : 'Menunggu Login Pertama'}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-bold text-sm text-slate-900">{ROLE_LABELS[mat.role]}</span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      {mat.portalName}
                     </span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-medium mb-2">Sasaran: {mat.target}</p>
+                  <p className="text-xs text-slate-700 leading-relaxed bg-white p-2.5 rounded-lg border border-slate-100">
+                    {mat.features}
                   </p>
                 </div>
-                <button
-                  onClick={() => void onDeleteInvite(inv.id)}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:text-red-600 hover:border-red-200 transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Hapus
-                </button>
+                <div className="pt-2 border-t border-slate-200/60 text-[11px] text-slate-500">
+                  <span>Kebijakan Biaya: <strong>{mat.subscriptionNote}</strong></span>
+                </div>
               </div>
             ))}
           </div>
         </section>
       )}
-
-      {/* Admin Master Course Quota Management */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Manajemen Kuota Seluruh Kelas
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Pendaftaran kelas berjalan otomatis berbasis kuota tanpa ACC manual. Sesuaikan batas kursi tiap mata kuliah di bawah ini.
-            </p>
-          </div>
-          <span className="text-xs font-mono font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 tabular-nums whitespace-nowrap">
-            {courses.length} Total Kelas
-          </span>
-        </div>
-
-        <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
-          {courses.map((course) => {
-            const q = courseQuotas[course.id];
-            const currentMax = q?.maxQuota ?? course.maxQuota ?? 50;
-            const enrolledCount = q?.enrolledCount ?? 0;
-            const remainingSeats = Math.max(0, currentMax - enrolledCount);
-            const isFull = enrolledCount >= currentMax;
-            const draftVal = quotaDrafts[course.id] ?? String(currentMax);
-            const isBusy = savingQuotaId === course.id;
-
-            return (
-              <div
-                key={course.id}
-                className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                    <span>{course.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{course.instructorName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className={isFull ? 'text-red-600 font-medium' : 'text-emerald-700 font-medium'}>
-                      {isFull ? 'Kuota Penuh' : `Sisa ${remainingSeats} kursi`}
-                    </span>
-                  </div>
-                  <p className="text-sm font-semibold text-slate-900">{course.title}</p>
-                  <p className="text-xs text-slate-600 tabular-nums">
-                    Terisi: <strong className="font-mono text-slate-900">{enrolledCount}</strong> /{' '}
-                    <strong className="font-mono text-slate-900">{currentMax}</strong> peserta
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <label className="text-xs text-slate-600" htmlFor={`admin-quota-${course.id}`}>
-                    Kuota:
-                  </label>
-                  <input
-                    id={`admin-quota-${course.id}`}
-                    type="number"
-                    min={Math.max(1, enrolledCount)}
-                    max={5000}
-                    value={draftVal}
-                    onChange={(e) =>
-                      setQuotaDrafts((prev) => ({ ...prev, [course.id]: e.target.value }))
-                    }
-                    className="w-24 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 font-mono tabular-nums"
-                  />
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => void handleSaveQuota(course)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 transition-colors disabled:opacity-50 whitespace-nowrap"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    {isBusy ? 'Menyimpan...' : 'Simpan Kuota'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Isolated Single-Portal Role Feature Matrix */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Kebijakan Isolasi Portal Per Peran
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Setiap akun hanya dapat mengakses satu portal khusus sesuai peran yang ditetapkan saat masuk untuk menjaga fokus dan keamanan.
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2.5 pr-4 font-medium">Peran & Portal</th>
-                <th className="py-2.5 pr-4 font-medium">Sasaran Pengguna</th>
-                <th className="py-2.5 pr-4 font-medium">Fitur Eksklusif Portal</th>
-                <th className="py-2.5 font-medium">Kebijakan Langganan</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {FEATURE_MATRIX.map((row) => (
-                <tr key={row.role} className="hover:bg-slate-50/60">
-                  <td className="py-3 pr-4">
-                    <p className="font-semibold text-slate-900">{ROLE_LABELS[row.role]}</p>
-                    <p className="text-[11px] text-slate-500">{row.portalName}</p>
-                  </td>
-                  <td className="py-3 pr-4 text-slate-700">{row.target}</td>
-                  <td className="py-3 pr-4 text-slate-600 max-w-md leading-relaxed">
-                    {row.features}
-                  </td>
-                  <td className="py-3 text-slate-600">{row.subscriptionNote}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
 };

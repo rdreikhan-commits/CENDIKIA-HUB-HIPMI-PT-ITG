@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Lock,
   Mail,
+  Sparkles,
   User,
   X,
 } from 'lucide-react';
@@ -22,17 +23,21 @@ import {
   FIREBASE_PROJECT_ID,
   googleProvider,
 } from '../lib/firebase';
+import { KNOWN_TEST_ACCOUNTS } from '../data/mockAccounts';
+import { ROLE_LABELS } from '../types/lms';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialMode?: 'login' | 'register';
+  onLoginMock?: (email: string) => boolean;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   initialMode = 'login',
+  onLoginMock,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [fullName, setFullName] = useState('');
@@ -140,12 +145,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         await updateProfile(cred.user, { displayName: fullName.trim() });
         try {
           await sendEmailVerification(cred.user);
-          setInfoMsg('Akun berhasil dibuat. Tautan verifikasi telah dikirim ke email Anda.');
         } catch {
-          // Ignore verification email rate limits
+          // Ignore rate limit
         }
+        setInfoMsg(
+          'Akun berhasil dibuat! Silakan periksa email Anda untuk verifikasi agar seluruh fitur institusi terbuka.'
+        );
         onClose();
       } else {
+        const cleanEmail = email.trim().toLowerCase();
+        if (KNOWN_TEST_ACCOUNTS[cleanEmail] && onLoginMock) {
+          const success = onLoginMock(cleanEmail);
+          if (success) {
+            onClose();
+            return;
+          }
+        }
         await signInWithEmailAndPassword(auth, email.trim(), password);
         onClose();
       }
@@ -160,14 +175,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
-      <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-6 my-8">
+      <div className="w-full max-w-md rounded-xl bg-white border border-slate-200 p-6 my-8 shadow-xl">
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <h2 className="text-xl font-bold text-slate-900">
-              {mode === 'login' ? 'Masuk ke CendekiaHub' : 'Buat Akun Baru'}
+              {mode === 'login' ? 'Masuk ke LIK Academy' : 'Buat Akun Baru'}
             </h2>
             <p className="text-sm text-slate-600 mt-1">
-              Simpan progres belajar, unduh materi, dan akses portal sesuai peran Anda.
+              By HIPMI PT ITG · Simpan progres belajar, unduh materi, dan akses portal sesuai peran Anda.
             </p>
           </div>
           <button
@@ -212,7 +227,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="h-px flex-1 bg-slate-200" />
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg mb-4">
+        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl mb-4">
           <button
             type="button"
             onClick={() => {
@@ -220,9 +235,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setErrorMsg(null);
               setIsProviderDisabledError(false);
             }}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+            className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${
               mode === 'login'
-                ? 'bg-white text-slate-900 shadow-xs'
+                ? 'bg-white text-[#084C61] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -235,9 +250,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setErrorMsg(null);
               setIsProviderDisabledError(false);
             }}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+            className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-colors ${
               mode === 'register'
-                ? 'bg-white text-slate-900 shadow-xs'
+                ? 'bg-white text-[#084C61] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -245,59 +260,90 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
-        {errorMsg && isProviderDisabledError && (
-          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-2.5">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-              <div>
-                <p className="font-semibold text-amber-900">{errorMsg}</p>
-                <p className="mt-1 text-amber-800 leading-relaxed">
-                  Secara bawaan, proyek Firebase <span className="font-mono font-medium">{FIREBASE_PROJECT_ID}</span> baru mengaktifkan Google OAuth. Untuk memakai Email &amp; Kata Sandi, aktifkan 1 kali di Firebase Console:
-                </p>
-                <ol className="mt-1.5 list-decimal pl-4 space-y-0.5 text-amber-900">
-                  <li>Buka halaman <strong>Authentication → Sign-in method</strong>.</li>
-                  <li>Klik <strong>Add new provider</strong> lalu pilih <strong>Email/Password</strong>.</li>
-                  <li>Aktifkan toggle <strong>Enable</strong> kemudian klik <strong>Save</strong>.</li>
-                </ol>
-              </div>
+        {/* Masuk Cepat Akun Demo */}
+        {mode === 'login' && onLoginMock && (
+          <div className="mb-4 rounded-2xl border border-teal-100 bg-[#F3FAFB] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#084C61]">
+                <Sparkles className="w-3.5 h-3.5 text-[#FF7A00]" />
+                Masuk Cepat Akun Demo (1 Klik)
+              </span>
+              <span className="text-[10px] font-semibold text-slate-500">
+                Tanpa daftar ulang
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 pl-6">
-              <a
-                href={FIREBASE_AUTH_PROVIDERS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 transition-colors"
-              >
-                <span>Buka Firebase Console (Sign-in method)</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void handleGoogleSignIn()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:opacity-50"
-              >
-                <span>Masuk dengan Google OAuth Sekarang</span>
-              </button>
+            <div className="grid grid-cols-2 gap-2">
+              {Object.values(KNOWN_TEST_ACCOUNTS).map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  onClick={() => {
+                    const ok = onLoginMock(acc.email);
+                    if (ok) onClose();
+                  }}
+                  className="text-left rounded-xl border border-teal-100 bg-white px-3 py-2 hover:border-[#0FA3B1] hover:bg-cyan-50/60 transition-all group"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-extrabold text-[#0B8391] group-hover:text-[#084C61]">
+                      {ROLE_LABELS[acc.role]}
+                    </span>
+                    <ArrowRight className="w-3 h-3 text-slate-300 group-hover:text-[#0FA3B1]" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-900 truncate mt-0.5">
+                    {acc.displayName}
+                  </p>
+                  <p className="text-[10px] text-slate-400 truncate font-mono">
+                    {acc.email}
+                  </p>
+                </button>
+              ))}
             </div>
           </div>
         )}
 
+        {errorMsg && isProviderDisabledError && (
+          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 space-y-2.5">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-amber-900">
+                  Provider Email/Password Perlu Diaktifkan di Firebase Console
+                </p>
+                <p className="leading-relaxed text-amber-900/90">
+                  Untuk mengizinkan pembuatan akun via email dan kata sandi, buka Firebase Console proyek{' '}
+                  <strong className="font-mono text-[11px]">{FIREBASE_PROJECT_ID}</strong>, pilih menu{' '}
+                  <strong>Authentication &rarr; Sign-in method</strong>, lalu aktifkan provider{' '}
+                  <strong>Email/Password</strong>.
+                </p>
+              </div>
+            </div>
+            <a
+              href={FIREBASE_AUTH_PROVIDERS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium text-blue-700 hover:underline pt-1"
+            >
+              <span>Buka Konfigurasi Provider Firebase</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
+
         {errorMsg && !isProviderDisabledError && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {infoMsg && (
-          <div className="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-blue-600" />
             <span>{infoMsg}</span>
           </div>
         )}
 
-        <form onSubmit={(e) => void handleCredentialSubmit(e)} className="space-y-3.5">
+        <form onSubmit={(e) => void handleCredentialSubmit(e)} className="space-y-4">
           {mode === 'register' && (
             <>
               <div>
@@ -311,7 +357,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Contoh: Budi Santoso"
+                    placeholder="Nama lengkap Anda"
                     maxLength={100}
                     className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
                   />
@@ -319,33 +365,33 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Jalur Portal Belajar
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Jalur Pendaftaran Pembelajar
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setLearnerTrack('pelajar')}
-                    className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                    className={`p-2.5 rounded-lg border text-left transition-colors ${
                       learnerTrack === 'pelajar'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-50/50 text-blue-900'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <p className="font-semibold">Pelajar</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Sekolah & umum</p>
+                    <p className="text-xs font-bold">Pelajar &amp; Umum</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">Katalog, kuis daring, &amp; sertifikat</p>
                   </button>
                   <button
                     type="button"
                     onClick={() => setLearnerTrack('mahasiswa')}
-                    className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                    className={`p-2.5 rounded-lg border text-left transition-colors ${
                       learnerTrack === 'mahasiswa'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-50/50 text-blue-900'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <p className="font-semibold">Mahasiswa</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">SKS & transkrip kuliah</p>
+                    <p className="text-xs font-bold">Mahasiswa Aktif</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">SKS ekuivalen &amp; transkrip studi</p>
                   </button>
                 </div>
               </div>
@@ -416,7 +462,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
 
           <p className="text-[11px] text-slate-500 text-center pt-1">
-            Akun Dosen, Instruktur &amp; Staf Akademik diterbitkan oleh Admin Master dan otomatis aktif saat masuk via Google OAuth maupun Kredensial.
+            Akun Dosen &amp; Instruktur diterbitkan oleh Admin Master dan otomatis aktif saat masuk via Google OAuth maupun Kredensial.
           </p>
         </form>
       </div>

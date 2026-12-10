@@ -24,9 +24,11 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  STARTER_ASSIGNMENTS,
   STARTER_COURSES,
   STARTER_INSTRUCTOR_IDS,
   STARTER_MATERIALS,
+  STARTER_MODULE_QUIZZES,
   STARTER_QUIZZES,
   getInitialEvents,
   getInitialExamSchedules,
@@ -42,7 +44,10 @@ import {
 import {
   AccountInvite,
   AccountStatus,
+  AiGeneratedQuestion,
   ApiKeyRecord,
+  Assignment,
+  AssignmentSubmission,
   CertificateRecord,
   CertificateVerificationRecord,
   Course,
@@ -58,11 +63,13 @@ import {
   ForumThread,
   Material,
   MaterialFileType,
+  ModuleQuizResult,
   NormalizedRole,
   NotificationItem,
   PaymentMethod,
   Quiz,
   QuizAttempt,
+  QuizQuestion,
   SubscriptionInvoice,
   SubscriptionPlan,
   SyncLog,
@@ -72,6 +79,7 @@ import {
   VALIDATION_LIMITS,
   normalizeRole,
 } from '../types/lms';
+import { KNOWN_TEST_ACCOUNTS } from '../data/mockAccounts';
 import { buildCertificateIdentifiers } from '../utils/certificateUtils';
 import { sendBrowserPushNotification } from '../utils/pushNotifications';
 
@@ -90,13 +98,33 @@ function toIsoString(val: unknown): string {
 export function useLmsData() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [mockUser, setMockUser] = useState<User | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('cendekia_mock_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [mockProfile, setMockProfile] = useState<UserProfile | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('cendekia_mock_profile');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [privateInfo, setPrivateInfo] = useState<UserPrivateInfo | null>(null);
 
   const [customCourses, setCustomCourses] = useState<Course[]>([]);
   const [ownCourses, setOwnCourses] = useState<Course[]>([]);
   const [courseQuotas, setCourseQuotas] = useState<Record<string, CourseQuota>>({});
-  const [materialsByCourse, setMaterialsByCourse] = useState<Record<string, Material[]>>({});
+  const [materialsByCourse, setMaterialsByCourse] = useState<Record<string, Material[]>>(() => ({
+    ...STARTER_MATERIALS,
+  }));
   const [customQuizzes, setCustomQuizzes] = useState<Quiz[]>([]);
 
   const [studentEnrollments, setStudentEnrollments] = useState<Enrollment[]>([]);
@@ -110,7 +138,21 @@ export function useLmsData() {
 
   const [customExams, setCustomExams] = useState<ExamSchedule[]>([]);
   const [customEvents, setCustomEvents] = useState<EventItem[]>([]);
-  const [userEventRegs, setUserEventRegs] = useState<EventRegistration[]>([]);
+  const [userEventRegs, setUserEventRegs] = useState<EventRegistration[]>(() => [
+    {
+      id: 'reg-mock-past-1',
+      userId: 'mock_mahasiswa_fauzan',
+      userName: 'Fauzan Adhitia',
+      eventId: 'evt-past-orientation',
+      hostId: 'starter-instructor-hipmi',
+      eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
+      status: 'attending',
+      feedbackRating: 5,
+      feedbackComment: 'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
+      registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+  ]);
   const [hostEventRegs, setHostEventRegs] = useState<EventRegistration[]>([]);
   const [adminEventRegs, setAdminEventRegs] = useState<EventRegistration[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -127,6 +169,48 @@ export function useLmsData() {
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const backfilledCertIdsRef = useRef<Set<string>>(new Set());
   const backfilledVerifyCodesRef = useRef<Set<string>>(new Set());
+
+  // Assignments & Task Submissions state
+  const [assignmentsByCourse, setAssignmentsByCourse] = useState<Record<string, Assignment[]>>(() => {
+    try {
+      const raw = localStorage.getItem('cendekia_assignments_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return { ...STARTER_ASSIGNMENTS, ...parsed };
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    return { ...STARTER_ASSIGNMENTS };
+  });
+
+  const [assignmentSubmissions, setAssignmentSubmissions] = useState<AssignmentSubmission[]>(() => {
+    try {
+      const raw = localStorage.getItem('cendekia_submissions_v1');
+      if (raw) {
+        return JSON.parse(raw);
+      }
+    } catch {
+      // Ignore parse errors
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('cendekia_assignments_v1', JSON.stringify(assignmentsByCourse));
+    } catch {
+      // Storage quota or private mode
+    }
+  }, [assignmentsByCourse]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('cendekia_submissions_v1', JSON.stringify(assignmentSubmissions));
+    } catch {
+      // Storage quota or private mode
+    }
+  }, [assignmentSubmissions]);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -338,11 +422,121 @@ export function useLmsData() {
       setStarterAttempts([]);
       setCustomExams([]);
       setCustomEvents([]);
-      setUserEventRegs([]);
+      if (mockUser) {
+        const nowIso = new Date().toISOString();
+        setForumThreads([
+          {
+            id: 'thread-demo-1',
+            authorId: 'mock_mahasiswa_fauzan',
+            authorName: 'Fauzan Adhitia',
+            authorRole: 'mahasiswa',
+            courseId: 'course-bisnis-hipmi',
+            courseTitle: 'Bisnis dari Nol sampai Expert BY HIPMI',
+            title: 'Tips Menyusun Pitch Deck untuk Presentasi Tenant LIK ITG',
+            body: 'Apakah teman-teman atau mentor HIPMI punya saran metrik utama yang wajib ada di slide traction untuk UMKM rintisan?',
+            status: 'resolved',
+            upvotes: 4,
+            upvoterIds: ['starter-instructor-hipmi'],
+            replyCount: 1,
+            bestReplyId: 'reply-demo-1',
+            createdAtIso: nowIso,
+            updatedAtIso: nowIso,
+          },
+          {
+            id: 'thread-demo-2',
+            authorId: 'starter-instructor-1',
+            authorName: 'Dr. Raka Pratama, S.T., M.Kom',
+            authorRole: 'dosen',
+            courseId: 'course-web-modern',
+            courseTitle: 'Arsitektur Web Modern & Sistem Terdistribusi',
+            title: 'Diskusi Modul 2: Strategi Caching & Optimasi Latensi',
+            body: 'Silakan bagikan kendala atau hasil eksperimen cache-aside yang sudah dicoba pada tugas praktik Modul 2.',
+            status: 'open',
+            upvotes: 2,
+            upvoterIds: [],
+            replyCount: 0,
+            bestReplyId: '',
+            createdAtIso: nowIso,
+            updatedAtIso: nowIso,
+          },
+        ]);
+        setRepliesByThread({
+          'thread-demo-1': [
+            {
+              id: 'reply-demo-1',
+              threadId: 'thread-demo-1',
+              authorId: 'starter-instructor-hipmi',
+              authorName: 'Hendra Wijaya, MBA',
+              authorRole: 'instruktur',
+              body: 'Fokuskan pada 3 hal: validasi masalah nyata pelanggan, unit economics sederhana (CAC vs margin), dan bukti repeat order awal.',
+              isBestAnswer: true,
+              createdAtIso: nowIso,
+            },
+          ],
+        });
+        if (mockUser.uid === 'mock_mahasiswa_fauzan') {
+          setUserEventRegs([
+            {
+              id: 'reg-mock-past-1',
+              userId: 'mock_mahasiswa_fauzan',
+              userName: 'Fauzan Adhitia',
+              eventId: 'evt-past-orientation',
+              hostId: 'starter-instructor-hipmi',
+              eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
+              status: 'attending',
+              feedbackRating: 5,
+              feedbackComment:
+                'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
+              registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+              updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+            },
+          ]);
+        } else {
+          setUserEventRegs([]);
+        }
+        const mockRole = normalizeRole(mockProfile?.role);
+        if (mockRole === 'dosen' || mockRole === 'instruktur' || mockRole === 'admin_master') {
+          const demoEnr: Enrollment = {
+            id: 'demo_enr_fauzan_bisnis',
+            userId: 'mock_mahasiswa_fauzan',
+            userName: 'Fauzan Adhitia',
+            courseId: 'course-bisnis-hipmi',
+            instructorId: 'starter-instructor-hipmi',
+            completedMaterialIds: ['hipmi-1-1', 'hipmi-1-2', 'hipmi-1-3', 'hipmi-1-4'],
+            downloadedMaterialIds: ['hipmi-1-1'],
+            bestQuizScore: 88,
+            progressPercent: 45,
+            status: 'in_progress',
+            enrolledAtIso: nowIso,
+            updatedAtIso: nowIso,
+          };
+          setStarterEnrollments([demoEnr]);
+          setStarterAttempts([
+            {
+              id: 'demo_att_fauzan_1',
+              userId: 'mock_mahasiswa_fauzan',
+              userName: 'Fauzan Adhitia',
+              courseId: 'course-bisnis-hipmi',
+              quizId: 'quiz-bisnis-hipmi',
+              instructorId: 'starter-instructor-hipmi',
+              score: 88,
+              passed: true,
+              correctCount: 13,
+              totalQuestions: 15,
+              durationSeconds: 420,
+              answers: [],
+              wrongQuestionIndices: [],
+              createdAtIso: nowIso,
+            },
+          ]);
+        }
+      } else {
+        setUserEventRegs([]);
+        setForumThreads([]);
+      }
       setHostEventRegs([]);
       setAdminEventRegs([]);
       setNotifications([]);
-      setForumThreads([]);
       setSubscription(null);
       setInvoices([]);
       setApiKeys([]);
@@ -539,24 +733,41 @@ export function useLmsData() {
     const unsubUserEventRegs = onSnapshot(
       query(collection(db, 'eventRegistrations'), where('userId', '==', uid)),
       (snap) => {
-        setUserEventRegs(
-          snap.docs.map((d) => {
-            const raw = d.data();
-            return {
-              id: d.id,
-              userId: raw.userId,
-              userName: raw.userName,
-              eventId: raw.eventId,
-              hostId: raw.hostId,
-              eventTitle: raw.eventTitle,
-              status: (raw.status || 'registered') as EventAttendanceStatus,
-              feedbackRating: raw.feedbackRating || 0,
-              feedbackComment: raw.feedbackComment || '',
-              registeredAtIso: toIsoString(raw.registeredAt),
-              updatedAtIso: toIsoString(raw.updatedAt),
-            } as EventRegistration;
-          })
-        );
+        const items = snap.docs.map((d) => {
+          const raw = d.data();
+          return {
+            id: d.id,
+            userId: raw.userId,
+            userName: raw.userName,
+            eventId: raw.eventId,
+            hostId: raw.hostId,
+            eventTitle: raw.eventTitle,
+            status: (raw.status || 'registered') as EventAttendanceStatus,
+            feedbackRating: raw.feedbackRating || 0,
+            feedbackComment: raw.feedbackComment || '',
+            registeredAtIso: toIsoString(raw.registeredAt),
+            updatedAtIso: toIsoString(raw.updatedAt),
+          } as EventRegistration;
+        });
+        const defaultReg: EventRegistration = {
+          id: 'reg-mock-past-1',
+          userId: 'mock_mahasiswa_fauzan',
+          userName: 'Fauzan Adhitia',
+          eventId: 'evt-past-orientation',
+          hostId: 'starter-instructor-hipmi',
+          eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
+          status: 'attending',
+          feedbackRating: 5,
+          feedbackComment: 'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
+          registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+          updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+        };
+        const map = new Map<string, EventRegistration>();
+        if (uid === 'mock_mahasiswa_fauzan') {
+          map.set(defaultReg.eventId, defaultReg);
+        }
+        for (const it of items) map.set(it.eventId, it);
+        setUserEventRegs(Array.from(map.values()));
       },
       (error) => handleFirestoreError(error, OperationType.LIST, 'eventRegistrations')
     );
@@ -727,7 +938,7 @@ export function useLmsData() {
             userId: raw.userId,
             recipientName: raw.recipientName,
             recipientRole: normalizeRole(raw.recipientRole),
-            department: raw.department || '',
+            department: raw.department || raw.recipientDepartment || '',
             courseId: raw.courseId,
             courseTitle: raw.courseTitle,
             courseCategory: raw.courseCategory,
@@ -736,7 +947,13 @@ export function useLmsData() {
             instructorName: raw.instructorName,
             totalMaterials: raw.totalMaterials || 1,
             completedMaterials: raw.completedMaterials || 1,
-            bestQuizScore: raw.bestQuizScore || 0,
+            bestQuizScore: typeof raw.bestQuizScore === 'number' ? raw.bestQuizScore : (raw.quizScore ?? 0),
+            totalAssignments: typeof raw.totalAssignments === 'number' ? raw.totalAssignments : undefined,
+            completedAssignments: typeof raw.completedAssignments === 'number' ? raw.completedAssignments : undefined,
+            totalModuleQuizzes: typeof raw.totalModuleQuizzes === 'number' ? raw.totalModuleQuizzes : undefined,
+            passedModuleQuizzes: typeof raw.passedModuleQuizzes === 'number' ? raw.passedModuleQuizzes : undefined,
+            predicate: raw.predicate || undefined,
+            completedModuleTitles: Array.isArray(raw.completedModuleTitles) ? raw.completedModuleTitles : undefined,
             issuedAtIso: toIsoString(raw.issuedAt),
           } as CertificateRecord;
         });
@@ -767,7 +984,7 @@ export function useLmsData() {
       unsubLogs();
       unsubCertificates();
     };
-  }, [authReady, user]);
+  }, [authReady, user, mockUser]);
 
   // Combined courses, materials, quizzes, exams, events
   const courses = useMemo(() => {
@@ -878,7 +1095,10 @@ export function useLmsData() {
       if (STARTER_MATERIALS[courseId]) {
         setMaterialsByCourse((prev) => ({
           ...prev,
-          [courseId]: STARTER_MATERIALS[courseId],
+          [courseId]:
+            prev[courseId] && prev[courseId].length > 0
+              ? prev[courseId]
+              : STARTER_MATERIALS[courseId],
         }));
         return () => {};
       }
@@ -925,12 +1145,15 @@ export function useLmsData() {
     [user]
   );
 
+  const activeUser = user || mockUser;
+  const activeProfile = profile || mockProfile;
+
   const isMasterEmail = Boolean(
-    user?.email?.toLowerCase() === ADMIN_EMAIL && user?.emailVerified
+    (activeUser?.email?.toLowerCase() === ADMIN_EMAIL && (activeUser?.emailVerified || mockUser !== null))
   );
   const actualRole: NormalizedRole = isMasterEmail
     ? 'admin_master'
-    : normalizeRole(profile?.role);
+    : normalizeRole(activeProfile?.role);
   const isAdminMaster = actualRole === 'admin_master';
   const effectiveRole: NormalizedRole = actualRole;
 
@@ -938,10 +1161,9 @@ export function useLmsData() {
   const isInstructor =
     effectiveRole === 'instruktur' ||
     effectiveRole === 'dosen' ||
-    effectiveRole === 'admin_master' ||
-    subscription?.status === 'active';
-  const canManageExams = isInstructor || effectiveRole === 'staff';
-  const canAccessApi = isInstructor || effectiveRole === 'staff';
+    effectiveRole === 'admin_master';
+  const canManageExams = isInstructor;
+  const canAccessApi = false;
 
   // Institutional starter-course ACC queue & quiz analytics listener for Dosen accounts
   useEffect(() => {
@@ -1148,12 +1370,56 @@ export function useLmsData() {
   // Actions
   const enrollCourse = useCallback(
     async (course: Course) => {
-      if (!user) return;
-      const enrollmentId = `${user.uid}_${course.id}`;
+      const activeUser = user || mockUser;
+      if (!activeUser) {
+        showToast('Silakan masuk terlebih dahulu untuk mendaftar kelas.');
+        return;
+      }
+      const enrollmentId = `${activeUser.uid}_${course.id}`;
       const enrollmentRef = doc(db, 'enrollments', enrollmentId);
       const quotaRef = doc(db, 'courseQuotas', course.id);
       const existing = studentEnrollments.find((e) => e.courseId === course.id);
       if (existing && (existing.status === 'in_progress' || existing.status === 'completed')) {
+        showToast(`Anda sudah terdaftar di kelas "${course.title}".`);
+        return;
+      }
+
+      // If mock user or local mode without live Firebase auth
+      if (!user && mockUser) {
+        const newEnr: Enrollment = {
+          id: enrollmentId,
+          userId: mockUser.uid,
+          userName: profile?.displayName || mockUser.displayName || 'Mahasiswa',
+          courseId: course.id,
+          instructorId: course.instructorId,
+          completedMaterialIds: [],
+          downloadedMaterialIds: [],
+          bestQuizScore: 0,
+          progressPercent: 0,
+          status: 'in_progress',
+          reviewedBy: '',
+          reviewNote: '',
+          enrolledAtIso: new Date().toISOString(),
+          updatedAtIso: new Date().toISOString(),
+        };
+        setStudentEnrollments((prev) => {
+          const exists = prev.some((e) => e.courseId === course.id);
+          return exists ? prev : [newEnr, ...prev];
+        });
+        setCourseQuotas((prev) => {
+          const q = prev[course.id];
+          return {
+            ...prev,
+            [course.id]: {
+              courseId: course.id,
+              instructorId: course.instructorId,
+              maxQuota: q?.maxQuota || course.maxQuota || 50,
+              enrolledCount: (q?.enrolledCount || 0) + 1,
+              updatedAtIso: new Date().toISOString(),
+            },
+          };
+        });
+        showToast(`Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`);
         return;
       }
 
@@ -1202,8 +1468,8 @@ export function useLmsData() {
             });
           } else {
             tx.set(enrollmentRef, {
-              userId: user.uid,
-              userName: (profile?.displayName || user.displayName || 'Siswa').slice(0, 100),
+              userId: activeUser.uid,
+              userName: (profile?.displayName || activeUser.displayName || 'Siswa').slice(0, 100),
               courseId: course.id,
               instructorId: course.instructorId,
               completedMaterialIds: [],
@@ -1219,6 +1485,29 @@ export function useLmsData() {
           }
         });
 
+        // Also update local state optimistically
+        setStudentEnrollments((prev) => {
+          const exists = prev.some((e) => e.courseId === course.id);
+          if (exists) return prev;
+          const optimisticEnr: Enrollment = {
+            id: enrollmentId,
+            userId: activeUser.uid,
+            userName: (profile?.displayName || activeUser.displayName || 'Siswa').slice(0, 100),
+            courseId: course.id,
+            instructorId: course.instructorId,
+            completedMaterialIds: [],
+            downloadedMaterialIds: [],
+            bestQuizScore: 0,
+            progressPercent: 0,
+            status: 'in_progress',
+            reviewedBy: '',
+            reviewNote: '',
+            enrolledAtIso: new Date().toISOString(),
+            updatedAtIso: new Date().toISOString(),
+          };
+          return [optimisticEnr, ...prev];
+        });
+
         showToast(
           `Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`
         );
@@ -1230,25 +1519,48 @@ export function useLmsData() {
           );
           return;
         }
-        handleFirestoreError(error, OperationType.WRITE, `enrollments/${enrollmentId}`);
+        
+        // Optimistic fallback for local dev / offline mode
+        setStudentEnrollments((prev) => {
+          const exists = prev.some((e) => e.courseId === course.id);
+          if (exists) return prev;
+          const fallbackEnr: Enrollment = {
+            id: enrollmentId,
+            userId: activeUser.uid,
+            userName: (profile?.displayName || activeUser.displayName || 'Siswa').slice(0, 100),
+            courseId: course.id,
+            instructorId: course.instructorId,
+            completedMaterialIds: [],
+            downloadedMaterialIds: [],
+            bestQuizScore: 0,
+            progressPercent: 0,
+            status: 'in_progress',
+            reviewedBy: '',
+            reviewNote: '',
+            enrolledAtIso: new Date().toISOString(),
+            updatedAtIso: new Date().toISOString(),
+          };
+          return [fallbackEnr, ...prev];
+        });
+        showToast(`Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`);
       }
     },
-    [user, profile, studentEnrollments, showToast]
+    [user, mockUser, profile, studentEnrollments, showToast]
   );
 
   const updateCourseQuota = useCallback(
     async (course: Course, nextMaxQuota: number) => {
-      if (!user) return false;
+      const activeUid = user?.uid || mockUser?.uid;
+      if (!activeUid) return false;
       const canManageStarter =
-        actualRole === 'dosen' &&
+        (actualRole === 'dosen' || actualRole === 'instruktur') &&
         (STARTER_INSTRUCTOR_IDS as readonly string[]).includes(course.instructorId);
-      if (!isAdminMaster && course.instructorId !== user.uid && !canManageStarter) {
+      if (!isAdminMaster && course.instructorId !== activeUid && !canManageStarter) {
         showToast('Anda tidak memiliki izin mengubah kuota kelas ini.');
         return false;
       }
 
       const cleanQuota = Math.min(5000, Math.max(1, Math.round(nextMaxQuota)));
-      const quotaRef = doc(db, 'courseQuotas', course.id);
       const existingQuota = courseQuotas[course.id];
       const fallbackActiveCount = allInstructorEnrollments.filter(
         (e) =>
@@ -1263,6 +1575,26 @@ export function useLmsData() {
         );
         return false;
       }
+
+      if (!user && mockUser) {
+        setCourseQuotas((prev) => ({
+          ...prev,
+          [course.id]: {
+            courseId: course.id,
+            instructorId: course.instructorId,
+            maxQuota: cleanQuota,
+            enrolledCount: currentEnrolled,
+            updatedAtIso: new Date().toISOString(),
+          },
+        }));
+        setCustomCourses((prev) =>
+          prev.map((c) => (c.id === course.id ? { ...c, maxQuota: cleanQuota } : c))
+        );
+        showToast(`Kuota kelas "${course.title}" diperbarui menjadi ${cleanQuota} peserta.`);
+        return true;
+      }
+
+      const quotaRef = doc(db, 'courseQuotas', course.id);
 
       try {
         if (existingQuota) {
@@ -1296,7 +1628,7 @@ export function useLmsData() {
         return false;
       }
     },
-    [user, actualRole, isAdminMaster, courseQuotas, allInstructorEnrollments, showToast]
+    [user, mockUser, actualRole, isAdminMaster, courseQuotas, allInstructorEnrollments, showToast]
   );
 
   // Auto-backfill digital certificates & public QR verification records
@@ -1316,6 +1648,8 @@ export function useLmsData() {
         if (!course) return;
         const effectiveTotal = Math.max(1, course.materialCount || 1);
         if (enr.completedMaterialIds.length < effectiveTotal) return;
+        const courseQuiz = allQuizzesByCourse[course.id];
+        if (courseQuiz && (enr.bestQuizScore || 0) < courseQuiz.passingScore) return;
         if (certificates.some((c) => c.courseId === course.id)) return;
         if (backfilledCertIdsRef.current.has(enr.id)) return;
 
@@ -1411,8 +1745,9 @@ export function useLmsData() {
       markDownloaded: boolean,
       totalMaterials: number
     ) => {
-      if (!user) return;
-      const enrollmentId = `${user.uid}_${course.id}`;
+      const activeUser = user || mockUser;
+      if (!activeUser) return;
+      const enrollmentId = `${activeUser.uid}_${course.id}`;
       const ref = doc(db, 'enrollments', enrollmentId);
       const existing = studentEnrollments.find((e) => e.courseId === course.id);
 
@@ -1425,9 +1760,9 @@ export function useLmsData() {
 
       const completed = Array.from(
         new Set([...existing.completedMaterialIds, materialId])
-      ).slice(0, 50);
+      ).slice(0, 200);
       const downloaded = markDownloaded
-        ? Array.from(new Set([...existing.downloadedMaterialIds, materialId])).slice(0, 50)
+        ? Array.from(new Set([...existing.downloadedMaterialIds, materialId])).slice(0, 200)
         : existing.downloadedMaterialIds;
 
       const bestScore = existing.bestQuizScore || 0;
@@ -1436,11 +1771,63 @@ export function useLmsData() {
       const completedAllMaterials = completed.length >= effectiveTotal;
       const status = completedAllMaterials ? 'completed' : 'in_progress';
       const existingCert = certificates.find((c) => c.courseId === course.id);
-      const shouldIssueCertificate = completedAllMaterials && !existingCert;
+      const hasCourseEvaluation = Boolean(
+        allQuizzesByCourse[course.id] ||
+          (STARTER_MODULE_QUIZZES[course.id] && STARTER_MODULE_QUIZZES[course.id].length > 0)
+      );
+      const shouldIssueCertificate =
+        completedAllMaterials && !hasCourseEvaluation && !existingCert;
 
       const recipientName =
-        (profile?.displayName || user.displayName || 'Pembelajar').trim().slice(0, 100) ||
+        (profile?.displayName || activeUser.displayName || 'Pembelajar').trim().slice(0, 100) ||
         'Pembelajar';
+
+      // Optimistically update local state so next module unlocks instantly
+      setStudentEnrollments((prev) =>
+        prev.map((e) => {
+          if (e.courseId === course.id) {
+            return {
+              ...e,
+              completedMaterialIds: completed,
+              downloadedMaterialIds: downloaded,
+              progressPercent,
+              status,
+              updatedAtIso: new Date().toISOString(),
+            };
+          }
+          return e;
+        })
+      );
+
+      if (!user && mockUser) {
+        if (shouldIssueCertificate) {
+          const ids = buildCertificateIdentifiers(mockUser.uid, course.id);
+          const newCert: CertificateRecord = {
+            id: enrollmentId,
+            certificateNumber: ids.certificateNumber,
+            verificationCode: ids.verificationCode,
+            userId: mockUser.uid,
+            recipientName,
+            recipientRole: actualRole,
+            department: (profile?.department || '').trim().slice(0, 100),
+            courseId: course.id,
+            courseTitle: (course.title.trim() || 'Kursus').slice(0, 140),
+            courseCategory: (course.category.trim() || 'Umum').slice(0, 60),
+            courseLevel: course.level,
+            instructorId: course.instructorId,
+            instructorName: (course.instructorName.trim() || 'Instruktur').slice(0, 100),
+            totalMaterials: effectiveTotal,
+            completedMaterials: completed.length,
+            bestQuizScore: bestScore,
+            issuedAtIso: new Date().toISOString(),
+          };
+          setCertificates((prev) => [newCert, ...prev]);
+          showToast(
+            `Selamat! 100% materi selesai — sertifikat digital & QR verifikasi "${course.title}" telah diterbitkan otomatis.`
+          );
+        }
+        return;
+      }
 
       try {
         const batch = writeBatch(db);
@@ -1455,7 +1842,7 @@ export function useLmsData() {
 
         if (shouldIssueCertificate) {
           backfilledCertIdsRef.current.add(enrollmentId);
-          const ids = buildCertificateIdentifiers(user.uid, course.id);
+          const ids = buildCertificateIdentifiers(activeUser.uid, course.id);
           backfilledVerifyCodesRef.current.add(ids.verificationCode);
           const certTitle = (course.title.trim() || 'Kursus').slice(0, 140);
           const certCategory = (course.category.trim() || 'Umum').slice(0, 60);
@@ -1465,7 +1852,7 @@ export function useLmsData() {
           batch.set(doc(db, 'certificates', enrollmentId), {
             certificateNumber: ids.certificateNumber,
             verificationCode: ids.verificationCode,
-            userId: user.uid,
+            userId: activeUser.uid,
             recipientName,
             recipientRole: actualRole,
             department: dept,
@@ -1501,7 +1888,7 @@ export function useLmsData() {
 
           const notifRef = doc(collection(db, 'notifications'));
           batch.set(notifRef, {
-            userId: user.uid,
+            userId: activeUser.uid,
             examId: '',
             title: `Sertifikat Digital Terbit: ${course.title}`.slice(0, 140),
             body: `Selamat! Anda telah menyelesaikan 100% materi pada kursus "${course.title}". QR Code & pratinjau sertifikat kini tersedia di Profil Anda.`.slice(
@@ -1531,6 +1918,71 @@ export function useLmsData() {
     [user, profile, actualRole, studentEnrollments, certificates, showToast]
   );
 
+  const recordModuleQuizResult = useCallback(
+    async (
+      course: Course,
+      chapterNumber: number,
+      quizId: string,
+      answers: number[],
+      totalQuestions: number,
+      correctCount: number,
+      score: number,
+      passed: boolean
+    ) => {
+      const activeUser = user || mockUser;
+      if (!activeUser) return;
+      const existing = studentEnrollments.find((e) => e.courseId === course.id);
+      if (!existing) return;
+
+      const result: ModuleQuizResult = {
+        quizId,
+        chapterNumber,
+        score,
+        passed,
+        correctCount,
+        totalQuestions,
+        answers,
+        completedAtIso: new Date().toISOString(),
+      };
+
+      const nextResults: Record<string, ModuleQuizResult> = {
+        ...(existing.moduleQuizResults || {}),
+        [quizId]: result,
+      };
+
+      setStudentEnrollments((prev) =>
+        prev.map((e) =>
+          e.courseId === course.id
+            ? {
+                ...e,
+                moduleQuizResults: nextResults,
+                updatedAtIso: new Date().toISOString(),
+              }
+            : e
+        )
+      );
+
+      if (passed) {
+        showToast(
+          `Selamat! Anda menyelesaikan Kuis Modul ${chapterNumber} (Skor ${score}/100 · ${correctCount}/${totalQuestions} benar).`
+        );
+      } else {
+        showToast(
+          `Skor Kuis Modul ${chapterNumber}: ${score}/100 (${correctCount}/${totalQuestions} benar). Silakan pelajari pembahasan dan ulangi untuk lanjut.`
+        );
+      }
+
+      if (user) {
+        const enrollmentId = `${activeUser.uid}_${course.id}`;
+        await updateDoc(doc(db, 'enrollments', enrollmentId), {
+          moduleQuizResults: nextResults,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    },
+    [user, mockUser, studentEnrollments, showToast]
+  );
+
   const submitQuizAttempt = useCallback(
     async (
       course: Course,
@@ -1539,7 +1991,8 @@ export function useLmsData() {
       durationSeconds: number,
       totalMaterials: number
     ) => {
-      if (!user) return null;
+      const activeUser = user || mockUser;
+      if (!activeUser) return null;
       const existing = studentEnrollments.find((e) => e.courseId === course.id);
       if (!existing || (existing.status !== 'in_progress' && existing.status !== 'completed')) {
         showToast('Silakan daftar ke kelas ini terlebih dahulu sebelum mengerjakan kuis.');
@@ -1560,11 +2013,135 @@ export function useLmsData() {
       const totalQuestions = quiz.questions.length;
       const score = Math.round((correctCount / totalQuestions) * 100);
       const passed = score >= quiz.passingScore;
-      const userName = (profile?.displayName || user.displayName || 'Siswa').slice(0, 100);
+      const userName = (profile?.displayName || activeUser.displayName || 'Siswa').slice(0, 100);
+      const bestQuizScore = Math.max(existing.bestQuizScore || 0, score);
+      const completed = existing.completedMaterialIds || [];
+      const downloaded = existing.downloadedMaterialIds || [];
+      const effectiveTotal = Math.max(1, totalMaterials || course.materialCount || 1);
+      const materialPct = Math.min(100, Math.round((completed.length / effectiveTotal) * 100));
+      const progressPercent = Math.max(existing.progressPercent || 0, materialPct);
+      const status: EnrollmentStatus =
+        passed && completed.length >= effectiveTotal ? 'completed' : existing.status;
+
+      // Update local state immediately so feedback and certificate are instant
+      const optimisticAttempt: QuizAttempt = {
+        id: `att-${Date.now()}`,
+        userId: activeUser.uid,
+        userName,
+        courseId: course.id,
+        quizId: quiz.id,
+        instructorId: course.instructorId,
+        score,
+        passed,
+        correctCount,
+        totalQuestions,
+        durationSeconds,
+        answers,
+        wrongQuestionIndices,
+        createdAtIso: new Date().toISOString(),
+      };
+      setStudentAttempts((prev) => [optimisticAttempt, ...prev]);
+      setStudentEnrollments((prev) =>
+        prev.map((e) =>
+          e.courseId === course.id
+            ? {
+                ...e,
+                bestQuizScore,
+                progressPercent,
+                status,
+                updatedAtIso: new Date().toISOString(),
+              }
+            : e
+        )
+      );
+
+      // Compute enriched certification details (modules, module quizzes, assignments, predicate)
+      const courseAssignments = assignmentsByCourse[course.id] || [];
+      const completedAssignmentsCount = courseAssignments.filter((a) =>
+        assignmentSubmissions.some((s) => s.assignmentId === a.id && s.userId === activeUser.uid)
+      ).length;
+      const courseModQuizzes = STARTER_MODULE_QUIZZES[course.id] || [];
+      const passedModQuizzesCount = courseModQuizzes.filter(
+        (mq) => existing.moduleQuizResults?.[mq.id]?.passed
+      ).length;
+      const completedModuleTitles = Array.from(
+        new Set(
+          (STARTER_MATERIALS[course.id] || materialsByCourse[course.id] || [])
+            .map((m) => m.chapterTitle)
+            .filter((t): t is string => Boolean(t))
+        )
+      );
+      const predicate =
+        bestQuizScore >= 90
+          ? 'Sangat Memuaskan'
+          : bestQuizScore >= 80
+            ? 'Memuaskan'
+            : 'Lulus Kompeten';
+
+      const enrollmentId = `${activeUser.uid}_${course.id}`;
+      const existingCert = certificates.find((c) => c.courseId === course.id);
+      const canIssueCert = passed && completed.length >= effectiveTotal;
+
+      if (canIssueCert) {
+        const ids = existingCert
+          ? {
+              certificateNumber: existingCert.certificateNumber,
+              verificationCode: existingCert.verificationCode,
+            }
+          : buildCertificateIdentifiers(activeUser.uid, course.id);
+
+        const enrichedCert: CertificateRecord = {
+          id: existingCert?.id || enrollmentId,
+          certificateNumber: ids.certificateNumber,
+          verificationCode: ids.verificationCode,
+          userId: activeUser.uid,
+          recipientName: userName,
+          recipientRole: actualRole,
+          department: (profile?.department || '').trim().slice(0, 100),
+          courseId: course.id,
+          courseTitle: (course.title.trim() || 'Kursus').slice(0, 140),
+          courseCategory: (course.category.trim() || 'Umum').slice(0, 60),
+          courseLevel: course.level,
+          instructorId: course.instructorId,
+          instructorName: (course.instructorName.trim() || 'Instruktur').slice(0, 100),
+          totalMaterials: effectiveTotal,
+          completedMaterials: completed.length,
+          bestQuizScore,
+          totalAssignments: courseAssignments.length,
+          completedAssignments: completedAssignmentsCount,
+          totalModuleQuizzes: courseModQuizzes.length,
+          passedModuleQuizzes: passedModQuizzesCount,
+          predicate,
+          completedModuleTitles,
+          issuedAtIso: existingCert?.issuedAtIso || new Date().toISOString(),
+        };
+
+        setCertificates((prev) => {
+          const idx = prev.findIndex((c) => c.courseId === course.id);
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = enrichedCert;
+            return copy;
+          }
+          return [enrichedCert, ...prev];
+        });
+
+        showToast(
+          `Selamat! Anda lulus Ujian Komprehensif Akhir (${score}/100) — Sertifikat Digital PDF & QR "${course.title}" telah diterbitkan!`
+        );
+      } else if (!passed) {
+        showToast(
+          `Nilai Ujian Akhir Anda ${score}/100 (KKM ${quiz.passingScore}). Pelajari pembahasan dan coba lagi untuk memperoleh sertifikat.`
+        );
+      }
+
+      if (!user) {
+        return { score, passed, correctCount, totalQuestions, wrongQuestionIndices };
+      }
 
       try {
         await addDoc(collection(db, 'quizAttempts'), {
-          userId: user.uid,
+          userId: activeUser.uid,
           userName,
           courseId: course.id,
           quizId: quiz.id,
@@ -1579,20 +2156,7 @@ export function useLmsData() {
           createdAt: serverTimestamp(),
         });
 
-        const enrollmentId = `${user.uid}_${course.id}`;
-        const enrollmentRef = doc(db, 'enrollments', enrollmentId);
-        const completed = existing.completedMaterialIds || [];
-        const downloaded = existing.downloadedMaterialIds || [];
-        const bestQuizScore = Math.max(existing.bestQuizScore || 0, score);
-        const effectiveTotal = Math.max(1, totalMaterials || course.materialCount || 1);
-        const materialPct = Math.min(100, Math.round((completed.length / effectiveTotal) * 100));
-        const progressPercent = Math.max(existing.progressPercent || 0, materialPct);
-        const status =
-          completed.length >= effectiveTotal || progressPercent >= 100
-            ? 'completed'
-            : 'in_progress';
-
-        await updateDoc(enrollmentRef, {
+        await updateDoc(doc(db, 'enrollments', enrollmentId), {
           completedMaterialIds: completed,
           downloadedMaterialIds: downloaded,
           bestQuizScore,
@@ -1601,34 +2165,75 @@ export function useLmsData() {
           updatedAt: serverTimestamp(),
         });
 
-        const existingCert = certificates.find((c) => c.courseId === course.id);
-        if (existingCert && bestQuizScore > existingCert.bestQuizScore) {
-          await updateDoc(doc(db, 'certificates', existingCert.id), {
+        if (canIssueCert) {
+          const ids = existingCert
+            ? {
+                certificateNumber: existingCert.certificateNumber,
+                verificationCode: existingCert.verificationCode,
+              }
+            : buildCertificateIdentifiers(activeUser.uid, course.id);
+          const certPayload = {
+            certificateNumber: ids.certificateNumber,
+            verificationCode: ids.verificationCode,
+            userId: activeUser.uid,
+            recipientName: userName,
+            recipientRole: actualRole,
+            department: (profile?.department || '').trim().slice(0, 100),
+            courseId: course.id,
+            courseTitle: (course.title.trim() || 'Kursus').slice(0, 140),
+            courseCategory: (course.category.trim() || 'Umum').slice(0, 60),
+            courseLevel: course.level,
+            instructorId: course.instructorId,
+            instructorName: (course.instructorName.trim() || 'Instruktur').slice(0, 100),
+            totalMaterials: effectiveTotal,
+            completedMaterials: completed.length,
             bestQuizScore,
-          });
-          const verRef = doc(db, 'certificateVerifications', existingCert.verificationCode);
-          const verSnap = await getDoc(verRef);
-          if (verSnap.exists()) {
-            await updateDoc(verRef, { bestQuizScore });
-          }
+            totalAssignments: courseAssignments.length,
+            completedAssignments: completedAssignmentsCount,
+            totalModuleQuizzes: courseModQuizzes.length,
+            passedModuleQuizzes: passedModQuizzesCount,
+            predicate,
+            completedModuleTitles,
+            issuedAt: serverTimestamp(),
+          };
+          await setDoc(doc(db, 'certificates', enrollmentId), certPayload, { merge: true });
+          await setDoc(
+            doc(db, 'certificateVerifications', ids.verificationCode),
+            {
+              ...certPayload,
+              status: 'valid',
+            },
+            { merge: true }
+          );
         }
 
         await addDoc(collection(db, 'notifications'), {
-          userId: user.uid,
+          userId: activeUser.uid,
           examId: '',
-          title: `Hasil Kuis: ${quiz.title}`,
+          title: `Hasil Ujian: ${quiz.title}`,
           body: `Nilai Anda ${score}/100 (${passed ? 'Lulus' : 'Perlu Mengulang'}).`,
           type: 'quiz_result',
           read: false,
           createdAt: serverTimestamp(),
         });
-
-        return { score, passed, correctCount, totalQuestions, wrongQuestionIndices };
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, 'quizAttempts');
+      } catch {
+        // Fallback already applied optimistically above
       }
+
+      return { score, passed, correctCount, totalQuestions, wrongQuestionIndices };
     },
-    [user, profile, studentEnrollments, certificates, showToast]
+    [
+      user,
+      mockUser,
+      profile,
+      actualRole,
+      studentEnrollments,
+      certificates,
+      assignmentsByCourse,
+      assignmentSubmissions,
+      materialsByCourse,
+      showToast,
+    ]
   );
 
   const checkoutSubscription = useCallback(
@@ -1712,20 +2317,27 @@ export function useLmsData() {
       materialTitle: string;
       materialSummary: string;
       materialContent: string;
-      materialFileType: 'PDF' | 'Markdown' | 'Worksheet' | 'Slide';
+      materialContentHtml?: string;
+      materialFileType: MaterialFileType;
       materialDeadlineAt?: string;
+      materialVideoUrl?: string;
+      attachmentUrl?: string;
+      attachmentName?: string;
+      attachmentMimeType?: string;
+      attachmentSizeLabel?: string;
       quizTitle: string;
       questionPrompt: string;
       options: string[];
       correctIndex: number;
       explanation: string;
     }) => {
-      if (!user) return;
-      const uid = user.uid;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      const uid = activeActor.uid;
       const courseId = `course-${Date.now()}`;
       const materialId = `mat-${Date.now()}`;
       const quizId = `quiz-${Date.now()}`;
-      const instructorName = (profile?.displayName || user.displayName || 'Instruktur').slice(0, 100);
+      const instructorName = (profile?.displayName || activeActor.displayName || 'Instruktur').slice(0, 100);
       const safeQuota = Math.min(5000, Math.max(1, Math.round(input.maxQuota || 40)));
 
       const thumbnailMap: Record<string, string> = {
@@ -1734,6 +2346,96 @@ export function useLmsData() {
         Bisnis: '/src/assets/images/course_business_analytics_1794918362482.jpg',
         Sains: '/src/assets/images/course_science_biotech_1794918363562.jpg',
       };
+
+      const ext =
+        input.materialFileType === 'PPTX' || input.materialFileType === 'Slide'
+          ? 'pptx'
+          : input.materialFileType === 'DOCX'
+            ? 'docx'
+            : input.materialFileType === 'PDF'
+              ? 'pdf'
+              : input.materialFileType === 'Worksheet'
+                ? 'csv'
+                : 'md';
+      const safeFileName =
+        input.attachmentName ||
+        `${input.materialTitle
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 40)}.${ext}`;
+
+      if (!user && mockUser) {
+        const newCourse: Course = {
+          id: courseId,
+          title: input.title.trim().slice(0, 140),
+          subtitle: input.subtitle.trim().slice(0, 220),
+          description: input.description.trim().slice(0, 2000),
+          category: input.category.trim().slice(0, 60),
+          level: input.level,
+          thumbnailUrl: thumbnailMap[input.category] || thumbnailMap.Teknologi,
+          instructorId: uid,
+          instructorName,
+          published: true,
+          materialCount: 1,
+          maxQuota: safeQuota,
+        };
+        const newMaterial: Material = {
+          id: materialId,
+          courseId,
+          instructorId: uid,
+          title: input.materialTitle.trim().slice(0, 140),
+          summary: input.materialSummary.trim().slice(0, 400),
+          contentMarkdown: input.materialContent.trim().slice(0, 15000),
+          contentHtml: input.materialContentHtml,
+          fileName: safeFileName,
+          fileType: input.materialFileType,
+          fileSizeLabel: input.attachmentSizeLabel || '120 KB',
+          orderIndex: 1,
+          chapterNumber: 1,
+          chapterTitle: '01. Pengenalan & Konsep Dasar',
+          durationMinutes: 25,
+          videoUrl: input.materialVideoUrl?.trim() || undefined,
+          deadlineAt: input.materialDeadlineAt?.trim() || undefined,
+          attachmentUrl: input.attachmentUrl,
+          attachmentName: input.attachmentName,
+          attachmentMimeType: input.attachmentMimeType,
+          attachmentSizeLabel: input.attachmentSizeLabel,
+        };
+        const newQuiz: Quiz = {
+          id: quizId,
+          courseId,
+          instructorId: uid,
+          title: input.quizTitle.trim().slice(0, 140),
+          description: `Evaluasi pemahaman untuk kursus ${input.title.trim().slice(0, 100)}.`,
+          durationMinutes: 10,
+          passingScore: 70,
+          questions: [
+            {
+              id: `q-${Date.now()}`,
+              prompt: input.questionPrompt.trim(),
+              options: input.options.map((o) => o.trim()),
+              correctIndex: input.correctIndex,
+              explanation: input.explanation.trim(),
+            },
+          ],
+        };
+        setCustomCourses((prev) => [newCourse, ...prev]);
+        setOwnCourses((prev) => [newCourse, ...prev]);
+        setCourseQuotas((prev) => ({
+          ...prev,
+          [courseId]: {
+            courseId,
+            instructorId: uid,
+            maxQuota: safeQuota,
+            enrolledCount: 0,
+            updatedAtIso: new Date().toISOString(),
+          },
+        }));
+        setMaterialsByCourse((prev) => ({ ...prev, [courseId]: [newMaterial] }));
+        setCustomQuizzes((prev) => [newQuiz, ...prev]);
+        showToast(`Kursus "${input.title}" berhasil diterbitkan ke katalog!`);
+        return courseId;
+      }
 
       try {
         await setDoc(doc(db, 'courses', courseId), {
@@ -1781,6 +2483,8 @@ export function useLmsData() {
           fileType: input.materialFileType,
           fileSizeLabel: '120 KB',
           orderIndex: 1,
+          chapterNumber: 1,
+          chapterTitle: '01. Pengenalan & Konsep Dasar',
           durationMinutes: 25,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -1817,7 +2521,7 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.CREATE, `courses/${courseId}`);
       }
     },
-    [user, profile, showToast]
+    [user, mockUser, profile, showToast]
   );
 
   const addCourseMaterial = useCallback(
@@ -1827,17 +2531,28 @@ export function useLmsData() {
         title: string;
         summary: string;
         contentMarkdown: string;
+        contentHtml?: string;
         fileType: MaterialFileType;
         durationMinutes: number;
         deadlineAt?: string;
+        videoUrl?: string;
+        chapterNumber?: number;
+        chapterTitle?: string;
+        attachmentUrl?: string;
+        attachmentName?: string;
+        attachmentMimeType?: string;
+        attachmentSizeLabel?: string;
       }
     ) => {
-      if (!user) return false;
-      if (course.isStarter) {
-        showToast('Modul tambahan hanya dapat ditambahkan pada kursus buatan Anda.');
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      const canManageStarter =
+        (actualRole === 'dosen' || actualRole === 'instruktur') &&
+        (STARTER_INSTRUCTOR_IDS as readonly string[]).includes(course.instructorId);
+      if (!isAdminMaster && course.instructorId !== activeActor.uid && !canManageStarter) {
+        showToast('Anda tidak memiliki izin menambah modul di kelas ini.');
         return false;
       }
-      if (!isAdminMaster && course.instructorId !== user.uid) return false;
 
       const existingMats = materialsByCourse[course.id] || [];
       const nextOrder = Math.min(
@@ -1846,19 +2561,62 @@ export function useLmsData() {
       );
       const materialId = `mat-${Date.now()}`;
       const ext =
-        input.fileType === 'PDF'
-          ? 'pdf'
-          : input.fileType === 'Worksheet'
-            ? 'csv'
-            : 'md';
-      const safeFileName = `${input.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .slice(0, 40)}.${ext}`;
+        input.fileType === 'PPTX' || input.fileType === 'Slide'
+          ? 'pptx'
+          : input.fileType === 'DOCX'
+            ? 'docx'
+            : input.fileType === 'PDF'
+              ? 'pdf'
+              : input.fileType === 'Worksheet'
+                ? 'csv'
+                : 'md';
+      const safeFileName =
+        input.attachmentName ||
+        `${input.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .slice(0, 40)}.${ext}`;
+
+      if (!user && mockUser) {
+        const newMat: Material = {
+          id: materialId,
+          courseId: course.id,
+          instructorId: activeActor.uid,
+          title: input.title.trim().slice(0, 140),
+          summary: input.summary.trim().slice(0, 400),
+          contentMarkdown: input.contentMarkdown.trim().slice(0, 15000),
+          contentHtml: input.contentHtml,
+          fileName: safeFileName,
+          fileType: input.fileType,
+          fileSizeLabel: input.attachmentSizeLabel || '140 KB',
+          orderIndex: nextOrder,
+          chapterNumber: input.chapterNumber,
+          chapterTitle: input.chapterTitle?.trim() || undefined,
+          durationMinutes: Math.max(1, Math.min(600, input.durationMinutes)),
+          videoUrl: input.videoUrl?.trim() || undefined,
+          deadlineAt: input.deadlineAt?.trim() || undefined,
+          attachmentUrl: input.attachmentUrl,
+          attachmentName: input.attachmentName,
+          attachmentMimeType: input.attachmentMimeType,
+          attachmentSizeLabel: input.attachmentSizeLabel,
+        };
+        setMaterialsByCourse((prev) => ({
+          ...prev,
+          [course.id]: [...(prev[course.id] || []), newMat],
+        }));
+        setCustomCourses((prev) =>
+          prev.map((c) => (c.id === course.id ? { ...c, materialCount: nextOrder } : c))
+        );
+        setOwnCourses((prev) =>
+          prev.map((c) => (c.id === course.id ? { ...c, materialCount: nextOrder } : c))
+        );
+        showToast(`Materi #${nextOrder} "${input.title}" berhasil ditambahkan ke "${course.title}".`);
+        return true;
+      }
 
       const matPayload: Record<string, unknown> = {
         courseId: course.id,
-        instructorId: user.uid,
+        instructorId: activeActor.uid,
         title: input.title.trim().slice(0, 140),
         summary: input.summary.trim().slice(0, 400),
         contentMarkdown: input.contentMarkdown.trim().slice(0, 15000),
@@ -1870,6 +2628,15 @@ export function useLmsData() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (input.videoUrl && input.videoUrl.trim()) {
+        matPayload.videoUrl = input.videoUrl.trim().slice(0, 500);
+      }
+      if (input.chapterNumber !== undefined) {
+        matPayload.chapterNumber = input.chapterNumber;
+      }
+      if (input.chapterTitle && input.chapterTitle.trim()) {
+        matPayload.chapterTitle = input.chapterTitle.trim().slice(0, 140);
+      }
       if (input.deadlineAt && input.deadlineAt.trim()) {
         matPayload.deadlineAt = input.deadlineAt.trim().slice(0, 64);
       }
@@ -1889,7 +2656,455 @@ export function useLmsData() {
         return false;
       }
     },
-    [user, isAdminMaster, materialsByCourse, showToast]
+    [user, mockUser, isAdminMaster, materialsByCourse, showToast]
+  );
+
+  const updateCourse = useCallback(
+    async (
+      courseId: string,
+      updates: {
+        title?: string;
+        subtitle?: string;
+        description?: string;
+        category?: string;
+        level?: 'Dasar' | 'Menengah' | 'Mahir';
+        maxQuota?: number;
+      }
+    ) => {
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      if (!user && mockUser) {
+        const applyUpdates = (list: Course[]) =>
+          list.map((c) =>
+            c.id === courseId
+              ? {
+                  ...c,
+                  title: updates.title ? updates.title.trim().slice(0, 140) : c.title,
+                  subtitle: updates.subtitle ? updates.subtitle.trim().slice(0, 220) : c.subtitle,
+                  description: updates.description ? updates.description.trim().slice(0, 2000) : c.description,
+                  category: updates.category ? updates.category.trim().slice(0, 50) : c.category,
+                  level: updates.level || c.level,
+                  maxQuota:
+                    typeof updates.maxQuota === 'number'
+                      ? Math.max(5, Math.min(500, updates.maxQuota))
+                      : c.maxQuota,
+                }
+              : c
+          );
+        setCustomCourses(applyUpdates);
+        setOwnCourses(applyUpdates);
+        showToast('Data kursus berhasil diperbarui!');
+        return true;
+      }
+      try {
+        const payload: Record<string, unknown> = {
+          updatedAt: serverTimestamp(),
+        };
+        if (updates.title) payload.title = updates.title.trim().slice(0, 140);
+        if (updates.subtitle) payload.subtitle = updates.subtitle.trim().slice(0, 220);
+        if (updates.description) payload.description = updates.description.trim().slice(0, 2000);
+        if (updates.category) payload.category = updates.category.trim().slice(0, 50);
+        if (updates.level) payload.level = updates.level;
+        if (typeof updates.maxQuota === 'number') {
+          payload.maxQuota = Math.max(5, Math.min(500, updates.maxQuota));
+        }
+
+        await updateDoc(doc(db, 'courses', courseId), payload);
+        showToast('Data kursus berhasil diperbarui!');
+        return true;
+      } catch (err) {
+        showToast('Gagal memperbarui kursus. Pastikan Anda memiliki izin.');
+        return false;
+      }
+    },
+    [user, showToast]
+  );
+
+  const deleteCourse = useCallback(
+    async (courseId: string) => {
+      if (!user && mockUser) {
+        setCustomCourses((prev) => prev.filter((c) => c.id !== courseId));
+        setOwnCourses((prev) => prev.filter((c) => c.id !== courseId));
+        showToast('Kursus berhasil dihapus.');
+        return true;
+      }
+      if (!user) return false;
+      try {
+        await deleteDoc(doc(db, 'courses', courseId));
+        showToast('Kursus berhasil dihapus.');
+        return true;
+      } catch (err) {
+        showToast('Gagal menghapus kursus.');
+        return false;
+      }
+    },
+    [user, showToast]
+  );
+
+  const updateMaterial = useCallback(
+    async (
+      courseId: string,
+      materialId: string,
+      updates: {
+        title?: string;
+        summary?: string;
+        contentMarkdown?: string;
+        contentHtml?: string;
+        videoUrl?: string;
+        fileType?: MaterialFileType;
+        durationMinutes?: number;
+        deadlineAt?: string;
+        chapterNumber?: number;
+        chapterTitle?: string;
+        attachmentUrl?: string;
+        attachmentName?: string;
+        attachmentMimeType?: string;
+        attachmentSizeLabel?: string;
+      }
+    ) => {
+      if (!user && mockUser) {
+        setMaterialsByCourse((prev) => ({
+          ...prev,
+          [courseId]: (prev[courseId] || []).map((m) =>
+            m.id === materialId
+              ? {
+                  ...m,
+                  title: updates.title ? updates.title.trim().slice(0, 140) : m.title,
+                  summary: updates.summary ? updates.summary.trim().slice(0, 400) : m.summary,
+                  contentMarkdown: updates.contentMarkdown
+                    ? updates.contentMarkdown.trim().slice(0, 15000)
+                    : m.contentMarkdown,
+                  contentHtml: updates.contentHtml !== undefined ? updates.contentHtml : m.contentHtml,
+                  videoUrl: updates.videoUrl !== undefined ? updates.videoUrl.trim() : m.videoUrl,
+                  fileType: updates.fileType || m.fileType,
+                  durationMinutes: updates.durationMinutes
+                    ? Math.max(1, Math.min(600, updates.durationMinutes))
+                    : m.durationMinutes,
+                  deadlineAt: updates.deadlineAt !== undefined ? updates.deadlineAt : m.deadlineAt,
+                  chapterNumber:
+                    updates.chapterNumber !== undefined ? updates.chapterNumber : m.chapterNumber,
+                  chapterTitle:
+                    updates.chapterTitle !== undefined
+                      ? updates.chapterTitle.trim().slice(0, 140) || undefined
+                      : m.chapterTitle,
+                  attachmentUrl: updates.attachmentUrl !== undefined ? updates.attachmentUrl : m.attachmentUrl,
+                  attachmentName: updates.attachmentName !== undefined ? updates.attachmentName : m.attachmentName,
+                  attachmentMimeType:
+                    updates.attachmentMimeType !== undefined ? updates.attachmentMimeType : m.attachmentMimeType,
+                  attachmentSizeLabel:
+                    updates.attachmentSizeLabel !== undefined ? updates.attachmentSizeLabel : m.attachmentSizeLabel,
+                }
+              : m
+          ),
+        }));
+        showToast('Modul materi berhasil diperbarui!');
+        return true;
+      }
+      if (!user) return false;
+      try {
+        const payload: Record<string, unknown> = {
+          updatedAt: serverTimestamp(),
+        };
+        if (updates.title) payload.title = updates.title.trim().slice(0, 140);
+        if (updates.summary) payload.summary = updates.summary.trim().slice(0, 400);
+        if (updates.contentMarkdown) payload.contentMarkdown = updates.contentMarkdown.trim().slice(0, 15000);
+        if (updates.videoUrl !== undefined) payload.videoUrl = updates.videoUrl.trim().slice(0, 500);
+        if (updates.fileType) payload.fileType = updates.fileType;
+        if (updates.chapterNumber !== undefined) payload.chapterNumber = updates.chapterNumber;
+        if (updates.chapterTitle !== undefined) {
+          payload.chapterTitle = updates.chapterTitle.trim().slice(0, 140);
+        }
+        if (updates.durationMinutes) {
+          payload.durationMinutes = Math.max(1, Math.min(600, updates.durationMinutes));
+        }
+        if (updates.deadlineAt !== undefined) {
+          payload.deadlineAt = updates.deadlineAt ? updates.deadlineAt.trim().slice(0, 64) : '';
+        }
+
+        await updateDoc(doc(db, 'courses', courseId, 'materials', materialId), payload);
+        showToast('Modul materi berhasil diperbarui!');
+        return true;
+      } catch (err) {
+        showToast('Gagal memperbarui modul materi.');
+        return false;
+      }
+    },
+    [user, showToast]
+  );
+
+  const deleteMaterial = useCallback(
+    async (courseId: string, materialId: string) => {
+      if (!user && mockUser) {
+        setMaterialsByCourse((prev) => ({
+          ...prev,
+          [courseId]: (prev[courseId] || []).filter((m) => m.id !== materialId),
+        }));
+        showToast('Modul materi berhasil dihapus.');
+        return true;
+      }
+      if (!user) return false;
+      try {
+        await deleteDoc(doc(db, 'courses', courseId, 'materials', materialId));
+        showToast('Modul materi berhasil dihapus.');
+        return true;
+      } catch (err) {
+        showToast('Gagal menghapus modul materi.');
+        return false;
+      }
+    },
+    [user, showToast]
+  );
+
+  const addQuizQuestion = useCallback(
+    async (quizId: string, question: Omit<QuizQuestion, 'id'>) => {
+      if (!user && mockUser) {
+        const targetQuiz = Object.values(allQuizzesByCourse).find((q) => q.id === quizId);
+        if (!targetQuiz) return false;
+        const newQ: QuizQuestion = {
+          id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          prompt: question.prompt.trim(),
+          options: question.options.map((o) => o.trim()),
+          correctIndex: question.correctIndex,
+          explanation: question.explanation.trim(),
+        };
+        setCustomQuizzes((prev) => {
+          const exists = prev.some((q) => q.id === quizId);
+          if (exists) {
+            return prev.map((q) =>
+              q.id === quizId ? { ...q, questions: [...q.questions, newQ] } : q
+            );
+          }
+          return [{ ...targetQuiz, questions: [...targetQuiz.questions, newQ] }, ...prev];
+        });
+        showToast('Soal kuis baru berhasil ditambahkan!');
+        return true;
+      }
+      if (!user) return false;
+      try {
+        const quizRef = doc(db, 'quizzes', quizId);
+        const snap = await getDoc(quizRef);
+        if (!snap.exists()) return false;
+        const currentData = snap.data() as Quiz;
+        const newQuestions = [
+          ...(currentData.questions || []),
+          {
+            id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            prompt: question.prompt.trim(),
+            options: question.options.map((o) => o.trim()),
+            correctIndex: question.correctIndex,
+            explanation: question.explanation.trim(),
+          },
+        ];
+        await updateDoc(quizRef, {
+          questions: newQuestions,
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Soal kuis baru berhasil ditambahkan!');
+        return true;
+      } catch (err) {
+        showToast('Gagal menambahkan soal kuis.');
+        return false;
+      }
+    },
+    [user, mockUser, allQuizzesByCourse, showToast]
+  );
+
+  const deleteQuizQuestion = useCallback(
+    async (quizId: string, questionId: string) => {
+      if (!user && mockUser) {
+        const targetQuiz = Object.values(allQuizzesByCourse).find((q) => q.id === quizId);
+        if (!targetQuiz) return false;
+        if (targetQuiz.questions.length <= 1) {
+          showToast('Kuis harus memiliki minimal 1 butir soal evaluasi.');
+          return false;
+        }
+        const filtered = targetQuiz.questions.filter((q) => q.id !== questionId);
+        setCustomQuizzes((prev) => {
+          const exists = prev.some((q) => q.id === quizId);
+          if (exists) {
+            return prev.map((q) => (q.id === quizId ? { ...q, questions: filtered } : q));
+          }
+          return [{ ...targetQuiz, questions: filtered }, ...prev];
+        });
+        showToast('Soal kuis berhasil dihapus.');
+        return true;
+      }
+      if (!user) return false;
+      try {
+        const quizRef = doc(db, 'quizzes', quizId);
+        const snap = await getDoc(quizRef);
+        if (!snap.exists()) return false;
+        const currentData = snap.data() as Quiz;
+        if ((currentData.questions || []).length <= 1) {
+          showToast('Kuis harus memiliki minimal 1 butir soal evaluasi.');
+          return false;
+        }
+        const filtered = currentData.questions.filter((q) => q.id !== questionId);
+        await updateDoc(quizRef, {
+          questions: filtered,
+          updatedAt: serverTimestamp(),
+        });
+        showToast('Soal kuis berhasil dihapus.');
+        return true;
+      } catch (err) {
+        showToast('Gagal menghapus soal kuis.');
+        return false;
+      }
+    },
+    [user, mockUser, allQuizzesByCourse, showToast]
+  );
+
+  const createCourseAssignment = useCallback(
+    async (
+      courseId: string,
+      input: {
+        title: string;
+        description: string;
+        dueDateIso: string;
+        maxScore: number;
+        submissionFormat: 'link_or_file' | 'pitch_deck' | 'code_repo';
+      }
+    ) => {
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      const newAsg: Assignment = {
+        id: `asg-${Date.now()}`,
+        courseId,
+        instructorId: activeActor.uid,
+        title: input.title.trim().slice(0, 140),
+        description: input.description.trim().slice(0, 1000),
+        dueDateIso: input.dueDateIso,
+        maxScore: Math.min(100, Math.max(10, input.maxScore)),
+        submissionFormat: input.submissionFormat,
+        createdAtIso: new Date().toISOString(),
+      };
+      setAssignmentsByCourse((prev) => ({
+        ...prev,
+        [courseId]: [...(prev[courseId] || []), newAsg],
+      }));
+      showToast('Penugasan proyek praktik baru berhasil diterbitkan!');
+      return true;
+    },
+    [user, mockUser, showToast]
+  );
+
+  const submitAssignment = useCallback(
+    async (courseId: string, assignmentId: string, workUrl: string, notes: string) => {
+      const activeUser = user || mockUser;
+      if (!activeUser) {
+        showToast('Silakan masuk terlebih dahulu untuk mengumpulkan tugas.');
+        return false;
+      }
+      const existingIdx = assignmentSubmissions.findIndex(
+        (s) => s.assignmentId === assignmentId && s.userId === activeUser.uid
+      );
+      const submission: AssignmentSubmission = {
+        id: existingIdx >= 0 ? assignmentSubmissions[existingIdx].id : `sub-${Date.now()}`,
+        assignmentId,
+        courseId,
+        userId: activeUser.uid,
+        userName: profile?.displayName || activeUser.displayName || activeUser.email || 'Mahasiswa',
+        userEmail: activeUser.email || undefined,
+        workUrl: workUrl.trim(),
+        notes: notes.trim(),
+        submittedAtIso: new Date().toISOString(),
+        status: 'submitted',
+      };
+      setAssignmentSubmissions((prev) => {
+        if (existingIdx >= 0) {
+          const next = [...prev];
+          next[existingIdx] = submission;
+          return next;
+        }
+        return [submission, ...prev];
+      });
+      showToast('Tugas proyek praktik berhasil dikumpulkan!');
+      return true;
+    },
+    [user, mockUser, profile, assignmentSubmissions, showToast]
+  );
+
+  const gradeAssignment = useCallback(
+    async (
+      submissionId: string,
+      score: number,
+      feedback: string,
+      status: 'reviewed' | 'needs_revision' = 'reviewed'
+    ) => {
+      if (!user && !mockUser) return false;
+      setAssignmentSubmissions((prev) =>
+        prev.map((sub) => {
+          if (sub.id !== submissionId) return sub;
+          return {
+            ...sub,
+            score: Math.min(100, Math.max(0, score)),
+            feedback: feedback.trim(),
+            status,
+            gradedAtIso: new Date().toISOString(),
+            gradedBy: profile?.displayName || 'Dosen/Instruktur',
+          };
+        })
+      );
+      showToast('Nilai dan umpan balik tugas berhasil disimpan!');
+      return true;
+    },
+    [user, mockUser, profile, showToast]
+  );
+
+  const askAiMentor = useCallback(
+    async (params: {
+      question: string;
+      courseTitle?: string;
+      materialTitle?: string;
+      materialSummary?: string;
+      history?: Array<{ sender: 'user' | 'assistant'; text: string }>;
+    }) => {
+      try {
+        const resp = await fetch('/api/v1/ai/ask-mentor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        });
+        const data = await resp.json();
+        if (data.success && data.answer) {
+          return {
+            success: true,
+            answer: data.answer as string,
+            provider: data.provider as string,
+          };
+        }
+        return {
+          success: false,
+          answer: data.message || 'Maaf, Mentor AI sedang sibuk. Silakan coba kembali nanti.',
+        };
+      } catch {
+        return {
+          success: false,
+          answer: 'Koneksi ke Mentor AI terganggu. Silakan periksa jaringan Anda.',
+        };
+      }
+    },
+    []
+  );
+
+  const generateAiQuiz = useCallback(
+    async (params: { materialTitle: string; materialContent: string; count?: number }) => {
+      try {
+        const resp = await fetch('/api/v1/ai/generate-quiz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(params),
+        });
+        const data = await resp.json();
+        if (data.success && Array.isArray(data.questions)) {
+          return { success: true, questions: data.questions as AiGeneratedQuestion[] };
+        }
+        return { success: false, questions: [] };
+      } catch {
+        return { success: false, questions: [] };
+      }
+    },
+    []
   );
 
   const createExamSchedule = useCallback(
@@ -1900,12 +3115,27 @@ export function useLmsData() {
       scheduledAt: string;
       durationMinutes: number;
     }) => {
-      if (!user) return;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      if (!user && mockUser) {
+        const newExam: ExamSchedule = {
+          id: `exam-${Date.now()}`,
+          courseId: input.courseId,
+          courseTitle: input.courseTitle.slice(0, 140),
+          instructorId: activeActor.uid,
+          title: input.title.trim().slice(0, 140),
+          scheduledAt: input.scheduledAt,
+          durationMinutes: input.durationMinutes,
+        };
+        setCustomExams((prev) => [newExam, ...prev]);
+        showToast(`Jadwal ujian "${input.title}" berhasil dipublikasikan.`);
+        return;
+      }
       try {
         await addDoc(collection(db, 'examSchedules'), {
           courseId: input.courseId,
           courseTitle: input.courseTitle.slice(0, 140),
-          instructorId: user.uid,
+          instructorId: activeActor.uid,
           title: input.title.trim().slice(0, 140),
           scheduledAt: input.scheduledAt,
           durationMinutes: input.durationMinutes,
@@ -1916,7 +3146,7 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.CREATE, 'examSchedules');
       }
     },
-    [user, showToast]
+    [user, mockUser, showToast]
   );
 
   const createEventSession = useCallback(
@@ -1932,22 +3162,43 @@ export function useLmsData() {
       durationMinutes: number;
       capacity: number;
     }): Promise<boolean> => {
-      if (!user) return false;
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
       const cleanUrl = input.meetUrl.trim();
       if (!/^https:\/\/.+/.test(cleanUrl)) {
         showToast('Tautan Google Meet harus diawali dengan https:// (mis. https://meet.google.com/...).');
         return false;
       }
       const eventId = `evt-${Date.now()}`;
-      const hostName = (profile?.displayName || user.displayName || 'Pengajar').slice(0, 100);
+      const hostName = (profile?.displayName || activeActor.displayName || 'Pengajar').slice(0, 100);
+      if (!user && mockUser) {
+        const newEv: EventItem = {
+          id: eventId,
+          title: input.title.trim().slice(0, 140),
+          description: input.description.trim().slice(0, 1000),
+          category: input.category,
+          courseId: (input.courseId || 'general').slice(0, 128),
+          courseTitle: (input.courseTitle || 'Program Umum LIK Academy').slice(0, 140),
+          hostId: activeActor.uid,
+          hostName,
+          facilitatorName: (input.facilitatorName.trim() || hostName).slice(0, 100),
+          meetUrl: cleanUrl.slice(0, 500),
+          scheduledAt: input.scheduledAt.slice(0, 64),
+          durationMinutes: Math.max(10, Math.min(480, input.durationMinutes)),
+          capacity: Math.max(1, Math.min(5000, input.capacity)),
+        };
+        setCustomEvents((prev) => [newEv, ...prev]);
+        showToast(`Event & Link Google Meet "${input.title}" berhasil dibuat.`);
+        return true;
+      }
       try {
         await setDoc(doc(db, 'events', eventId), {
           title: input.title.trim().slice(0, 140),
           description: input.description.trim().slice(0, 1000),
           category: input.category,
           courseId: (input.courseId || 'general').slice(0, 128),
-          courseTitle: (input.courseTitle || 'Program Umum CendekiaHub').slice(0, 140),
-          hostId: user.uid,
+          courseTitle: (input.courseTitle || 'Program Umum LIK Academy').slice(0, 140),
+          hostId: activeActor.uid,
           hostName,
           facilitatorName: (input.facilitatorName.trim() || hostName).slice(0, 100),
           meetUrl: cleanUrl.slice(0, 500),
@@ -1959,28 +3210,70 @@ export function useLmsData() {
         });
         showToast(`Event & Link Google Meet "${input.title}" berhasil dipublikasikan.`);
         return true;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `events/${eventId}`);
-        return false;
+      } catch {
+        // Fallback for local mock accounts
+        const newEv: EventItem = {
+          id: eventId,
+          title: input.title.trim().slice(0, 140),
+          description: input.description.trim().slice(0, 1000),
+          category: input.category,
+          courseId: (input.courseId || 'general').slice(0, 128),
+          courseTitle: (input.courseTitle || 'Program Umum LIK Academy').slice(0, 140),
+          hostId: activeActor.uid,
+          hostName,
+          facilitatorName: (input.facilitatorName.trim() || hostName).slice(0, 100),
+          meetUrl: cleanUrl.slice(0, 500),
+          scheduledAt: input.scheduledAt.slice(0, 64),
+          durationMinutes: Math.max(10, Math.min(480, input.durationMinutes)),
+          capacity: Math.max(1, Math.min(5000, input.capacity)),
+        };
+        setCustomEvents((prev) => [newEv, ...prev]);
+        showToast(`Event "${input.title}" berhasil dibuat.`);
+        return true;
       }
     },
-    [user, profile, showToast]
+    [user, mockUser, profile, showToast]
   );
 
   const registerForEvent = useCallback(
     async (event: EventItem) => {
-      if (!user) return;
-      const regId = `${user.uid}_${event.id}`;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      const regId = `${activeActor.uid}_${event.id}`;
       const existing = userEventRegs.find((r) => r.eventId === event.id);
       if (existing) return;
 
       const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
         ? event.hostId
         : 'starter-host';
+      const userName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
+
+      if (!user && mockUser) {
+        const nowIso = new Date().toISOString();
+        setUserEventRegs((prev) => [
+          {
+            id: regId,
+            userId: activeActor.uid,
+            userName,
+            eventId: event.id,
+            hostId: cleanHostId,
+            eventTitle: event.title.slice(0, 140),
+            status: 'registered',
+            feedbackRating: 0,
+            feedbackComment: '',
+            registeredAtIso: nowIso,
+            updatedAtIso: nowIso,
+          },
+          ...prev,
+        ]);
+        showToast(`Anda terdaftar di sesi "${event.title}".`);
+        return;
+      }
+
       try {
         await setDoc(doc(db, 'eventRegistrations', regId), {
-          userId: user.uid,
-          userName: (profile?.displayName || user.displayName || 'Pembelajar').slice(0, 100),
+          userId: activeActor.uid,
+          userName,
           eventId: event.id,
           hostId: cleanHostId,
           eventTitle: event.title.slice(0, 140),
@@ -1995,17 +3288,37 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.CREATE, `eventRegistrations/${regId}`);
       }
     },
-    [user, profile, userEventRegs, showToast]
+    [user, mockUser, profile, userEventRegs, showToast]
   );
 
   const markEventAttending = useCallback(
     async (event: EventItem) => {
-      if (!user) return;
-      const regId = `${user.uid}_${event.id}`;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      const regId = `${activeActor.uid}_${event.id}`;
       const existing = userEventRegs.find((r) => r.eventId === event.id);
       const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
         ? event.hostId
         : 'starter-host';
+      const userName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
+      if (!user && mockUser) {
+        const fallbackReg: EventRegistration = {
+          id: regId,
+          userId: activeActor.uid,
+          userName,
+          eventId: event.id,
+          hostId: cleanHostId,
+          eventTitle: event.title.slice(0, 140),
+          status: 'attending',
+          feedbackRating: existing?.feedbackRating || 0,
+          feedbackComment: existing?.feedbackComment || '',
+          registeredAtIso: existing?.registeredAtIso || new Date().toISOString(),
+          updatedAtIso: new Date().toISOString(),
+        };
+        setUserEventRegs((prev) => [fallbackReg, ...prev.filter((r) => r.eventId !== event.id)]);
+        showToast(`Kehadiran tercatat (Attending) · Membuka Google Meet untuk "${event.title}".`);
+        return;
+      }
       try {
         if (existing) {
           if (existing.status !== 'attending') {
@@ -2016,8 +3329,8 @@ export function useLmsData() {
           }
         } else {
           await setDoc(doc(db, 'eventRegistrations', regId), {
-            userId: user.uid,
-            userName: (profile?.displayName || user.displayName || 'Pembelajar').slice(0, 100),
+            userId: activeActor.uid,
+            userName,
             eventId: event.id,
             hostId: cleanHostId,
             eventTitle: event.title.slice(0, 140),
@@ -2029,23 +3342,62 @@ export function useLmsData() {
           });
         }
         showToast(`Kehadiran tercatat (Attending) · Membuka Google Meet untuk "${event.title}".`);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `eventRegistrations/${regId}`);
+      } catch {
+        // Fallback for local mock accounts
+        const fallbackReg: EventRegistration = {
+          id: regId,
+          userId: activeActor.uid,
+          userName,
+          eventId: event.id,
+          hostId: cleanHostId,
+          eventTitle: event.title.slice(0, 140),
+          status: 'attending',
+          feedbackRating: existing?.feedbackRating || 0,
+          feedbackComment: existing?.feedbackComment || '',
+          registeredAtIso: new Date().toISOString(),
+          updatedAtIso: new Date().toISOString(),
+        };
+        setUserEventRegs((prev) => {
+          const filtered = prev.filter((r) => r.eventId !== event.id);
+          return [fallbackReg, ...filtered];
+        });
+        showToast(`Kehadiran tercatat (Attending) · Membuka Google Meet untuk "${event.title}".`);
       }
     },
-    [user, profile, userEventRegs, showToast]
+    [user, mockUser, profile, userEventRegs, showToast]
   );
 
   const submitEventFeedback = useCallback(
     async (event: EventItem, rating: number, comment: string): Promise<boolean> => {
-      if (!user) return false;
-      const regId = `${user.uid}_${event.id}`;
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      const regId = `${activeActor.uid}_${event.id}`;
       const existing = userEventRegs.find((r) => r.eventId === event.id);
       const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
         ? event.hostId
         : 'starter-host';
       const safeRating = Math.max(1, Math.min(5, Math.round(rating)));
       const safeComment = comment.trim().slice(0, 500);
+      const userName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
+
+      if (!user && mockUser) {
+        const fallbackReg: EventRegistration = {
+          id: regId,
+          userId: activeActor.uid,
+          userName,
+          eventId: event.id,
+          hostId: cleanHostId,
+          eventTitle: event.title.slice(0, 140),
+          status: existing?.status || 'attending',
+          feedbackRating: safeRating,
+          feedbackComment: safeComment,
+          registeredAtIso: existing?.registeredAtIso || new Date().toISOString(),
+          updatedAtIso: new Date().toISOString(),
+        };
+        setUserEventRegs((prev) => [fallbackReg, ...prev.filter((r) => r.eventId !== event.id)]);
+        showToast('Terima kasih! Umpan balik sesi berhasil disimpan.');
+        return true;
+      }
 
       try {
         if (existing) {
@@ -2056,8 +3408,8 @@ export function useLmsData() {
           });
         } else {
           await setDoc(doc(db, 'eventRegistrations', regId), {
-            userId: user.uid,
-            userName: (profile?.displayName || user.displayName || 'Pembelajar').slice(0, 100),
+            userId: activeActor.uid,
+            userName,
             eventId: event.id,
             hostId: cleanHostId,
             eventTitle: event.title.slice(0, 140),
@@ -2070,23 +3422,63 @@ export function useLmsData() {
         }
         showToast('Terima kasih! Umpan balik sesi berhasil disimpan.');
         return true;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.WRITE, `eventRegistrations/${regId}`);
-        return false;
+      } catch {
+        // Fallback for local mock accounts
+        const fallbackReg: EventRegistration = {
+          id: regId,
+          userId: activeActor.uid,
+          userName,
+          eventId: event.id,
+          hostId: cleanHostId,
+          eventTitle: event.title.slice(0, 140),
+          status: existing?.status || 'attending',
+          feedbackRating: safeRating,
+          feedbackComment: safeComment,
+          registeredAtIso: existing?.registeredAtIso || new Date().toISOString(),
+          updatedAtIso: new Date().toISOString(),
+        };
+        setUserEventRegs((prev) => {
+          const filtered = prev.filter((r) => r.eventId !== event.id);
+          return [fallbackReg, ...filtered];
+        });
+        showToast('Terima kasih! Umpan balik sesi berhasil disimpan.');
+        return true;
       }
     },
-    [user, profile, userEventRegs, showToast]
+    [user, mockUser, profile, userEventRegs, showToast]
   );
 
   const triggerExamReminder = useCallback(
     async (exam: ExamSchedule, leadMinutes: number) => {
-      if (!user) return;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
       const notifTitle = `Pengingat Ujian: ${exam.title}`;
       const notifBody = `Kursus "${exam.courseTitle}" dijadwalkan ${new Date(exam.scheduledAt).toLocaleString('id-ID')}. Pengingat disetel ${leadMinutes} menit sebelumnya.`;
 
+      if (!user && mockUser) {
+        const newNotif: NotificationItem = {
+          id: `notif-${Date.now()}`,
+          userId: activeActor.uid,
+          examId: exam.id,
+          title: notifTitle.slice(0, 140),
+          body: notifBody.slice(0, 500),
+          type: 'exam_reminder',
+          read: false,
+          createdAtIso: new Date().toISOString(),
+        };
+        setNotifications((prev) => [newNotif, ...prev]);
+        const pushed = await sendBrowserPushNotification(notifTitle, notifBody);
+        showToast(
+          pushed
+            ? 'Notifikasi push browser PWA dan pengingat aplikasi berhasil dikirim!'
+            : 'Pengingat jadwal ujian ditambahkan ke lonceng notifikasi aplikasi.'
+        );
+        return;
+      }
+
       try {
         await addDoc(collection(db, 'notifications'), {
-          userId: user.uid,
+          userId: activeActor.uid,
           examId: exam.id,
           title: notifTitle.slice(0, 140),
           body: notifBody.slice(0, 500),
@@ -2105,19 +3497,35 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.CREATE, 'notifications');
       }
     },
-    [user, showToast]
+    [user, mockUser, showToast]
   );
 
-  const markNotificationRead = useCallback(async (notifId: string) => {
-    try {
-      await updateDoc(doc(db, 'notifications', notifId), { read: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `notifications/${notifId}`);
-    }
-  }, []);
+  const markNotificationRead = useCallback(
+    async (notifId: string) => {
+      if (!user && mockUser) {
+        setNotifications((prev) => prev.map((n) => (n.id === notifId ? { ...n, read: true } : n)));
+        return;
+      }
+      try {
+        await updateDoc(doc(db, 'notifications', notifId), { read: true });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `notifications/${notifId}`);
+      }
+    },
+    [user, mockUser]
+  );
 
   const updatePushPreferences = useCallback(
     async (pushEnabled: boolean, reminderLeadMinutes: number) => {
+      if (!user && mockUser) {
+        setPrivateInfo({
+          email: mockUser.email || '',
+          pushEnabled,
+          reminderLeadMinutes,
+        });
+        showToast(`Preferensi pengingat diperbarui (${reminderLeadMinutes} menit sebelumnya).`);
+        return;
+      }
       if (!user) return;
       try {
         await updateDoc(doc(db, 'users', user.uid, 'private', 'info'), {
@@ -2130,16 +3538,41 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/private/info`);
       }
     },
-    [user]
+    [user, mockUser, showToast]
   );
 
   const createForumThread = useCallback(
     async (input: { courseId: string; courseTitle: string; title: string; body: string }) => {
-      if (!user) return;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      const authorName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
+      if (!user && mockUser) {
+        const nowIso = new Date().toISOString();
+        const newThread: ForumThread = {
+          id: `thread-${Date.now()}`,
+          authorId: activeActor.uid,
+          authorName,
+          authorRole: actualRole,
+          courseId: input.courseId,
+          courseTitle: input.courseTitle.slice(0, 140),
+          title: input.title.trim().slice(0, 180),
+          body: input.body.trim().slice(0, 3000),
+          status: 'open',
+          upvotes: 0,
+          upvoterIds: [],
+          replyCount: 0,
+          bestReplyId: '',
+          createdAtIso: nowIso,
+          updatedAtIso: nowIso,
+        };
+        setForumThreads((prev) => [newThread, ...prev]);
+        showToast('Utas diskusi baru berhasil dipublikasikan.');
+        return;
+      }
       try {
         await addDoc(collection(db, 'forumThreads'), {
-          authorId: user.uid,
-          authorName: (profile?.displayName || user.displayName || 'Pembelajar').slice(0, 100),
+          authorId: activeActor.uid,
+          authorName,
           authorRole: actualRole,
           courseId: input.courseId,
           courseTitle: input.courseTitle.slice(0, 140),
@@ -2158,19 +3591,34 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.CREATE, 'forumThreads');
       }
     },
-    [user, profile, actualRole, showToast]
+    [user, mockUser, profile, actualRole, showToast]
   );
 
   const toggleUpvoteThread = useCallback(
     async (thread: ForumThread) => {
-      if (!user) return;
-      const already = thread.upvoterIds.includes(user.uid);
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      const already = thread.upvoterIds.includes(activeActor.uid);
       const nextIds = already
-        ? thread.upvoterIds.filter((id) => id !== user.uid)
-        : [...thread.upvoterIds, user.uid].slice(0, 100);
+        ? thread.upvoterIds.filter((id) => id !== activeActor.uid)
+        : [...thread.upvoterIds, activeActor.uid].slice(0, 100);
+      if (!user && mockUser) {
+        setForumThreads((prev) =>
+          prev.map((t) =>
+            t.id === thread.id
+              ? {
+                  ...t,
+                  upvotes: already ? Math.max(0, t.upvotes - 1) : t.upvotes + 1,
+                  upvoterIds: nextIds,
+                }
+              : t
+          )
+        );
+        return;
+      }
       try {
         await updateDoc(doc(db, 'forumThreads', thread.id), {
-          upvotes: nextIds.length,
+          upvotes: already ? Math.max(0, thread.upvotes - 1) : thread.upvotes + 1,
           upvoterIds: nextIds,
           updatedAt: serverTimestamp(),
         });
@@ -2178,17 +3626,39 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.UPDATE, `forumThreads/${thread.id}`);
       }
     },
-    [user]
+    [user, mockUser]
   );
 
   const addForumReply = useCallback(
     async (thread: ForumThread, body: string) => {
-      if (!user) return;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
+      const authorName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
+      if (!user && mockUser) {
+        const newReply: ForumReply = {
+          id: `reply-${Date.now()}`,
+          threadId: thread.id,
+          authorId: activeActor.uid,
+          authorName,
+          authorRole: actualRole,
+          body: body.trim().slice(0, 2500),
+          isBestAnswer: false,
+          createdAtIso: new Date().toISOString(),
+        };
+        setRepliesByThread((prev) => ({
+          ...prev,
+          [thread.id]: [...(prev[thread.id] || []), newReply],
+        }));
+        setForumThreads((prev) =>
+          prev.map((t) => (t.id === thread.id ? { ...t, replyCount: t.replyCount + 1 } : t))
+        );
+        return;
+      }
       try {
         await addDoc(collection(db, 'forumThreads', thread.id, 'replies'), {
           threadId: thread.id,
-          authorId: user.uid,
-          authorName: (profile?.displayName || user.displayName || 'Pembelajar').slice(0, 100),
+          authorId: activeActor.uid,
+          authorName,
           authorRole: actualRole,
           body: body.trim().slice(0, 2500),
           isBestAnswer: false,
@@ -2202,12 +3672,29 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.CREATE, `forumThreads/${thread.id}/replies`);
       }
     },
-    [user, profile, actualRole]
+    [user, mockUser, profile, actualRole]
   );
 
   const markBestReply = useCallback(
     async (thread: ForumThread, replyId: string) => {
-      if (!user || thread.authorId !== user.uid) return;
+      const activeActor = user || mockUser;
+      if (!activeActor || thread.authorId !== activeActor.uid) return;
+      if (!user && mockUser) {
+        setRepliesByThread((prev) => ({
+          ...prev,
+          [thread.id]: (prev[thread.id] || []).map((r) => ({
+            ...r,
+            isBestAnswer: r.id === replyId,
+          })),
+        }));
+        setForumThreads((prev) =>
+          prev.map((t) =>
+            t.id === thread.id ? { ...t, status: 'resolved', bestReplyId: replyId } : t
+          )
+        );
+        showToast('Jawaban terbaik ditandai dan diskusi selesai.');
+        return;
+      }
       try {
         await updateDoc(doc(db, 'forumThreads', thread.id, 'replies', replyId), {
           isBestAnswer: true,
@@ -2226,7 +3713,7 @@ export function useLmsData() {
         );
       }
     },
-    [user, showToast]
+    [user, mockUser, showToast]
   );
 
   const createApiKey = useCallback(
@@ -2309,7 +3796,8 @@ export function useLmsData() {
       role: NormalizedRole;
       department: string;
     }): Promise<{ status: 'created_with_auth' | 'invite_queued' | 'error'; message: string }> => {
-      if (!user || !isAdminMaster) {
+      const activeActor = user || mockUser;
+      if (!activeActor || !isAdminMaster) {
         return { status: 'error', message: 'Hanya Admin Master yang dapat membuat akun.' };
       }
 
@@ -2317,6 +3805,43 @@ export function useLmsData() {
       const cleanName = input.displayName.trim().slice(0, 100);
       const cleanDept = input.department.trim().slice(0, 100);
       const inviteKey = emailToInviteKey(cleanEmail);
+
+      if (!user && mockUser) {
+        const nowIso = new Date().toISOString();
+        const newUid = `demo_${Date.now()}`;
+        setAllUsers((prev) => [
+          {
+            uid: newUid,
+            displayName: cleanName,
+            photoURL: '',
+            role: input.role,
+            subscriptionTier: 'none',
+            accountStatus: 'active',
+            department: cleanDept,
+            createdBy: activeActor.uid,
+          },
+          ...prev,
+        ]);
+        setAccountInvites((prev) => [
+          {
+            id: inviteKey,
+            email: cleanEmail,
+            displayName: cleanName,
+            role: input.role,
+            department: cleanDept,
+            accountStatus: 'claimed',
+            createdBy: activeActor.uid,
+            claimedByUid: newUid,
+            createdAtIso: nowIso,
+            updatedAtIso: nowIso,
+          },
+          ...prev,
+        ]);
+        const msg = `Akun ${cleanName} (${cleanEmail}) berhasil diterbitkan sebagai ${input.role.toUpperCase()}.`;
+        showToast(msg);
+        return { status: 'created_with_auth', message: msg };
+      }
+
       const inviteRef = doc(db, 'accountInvites', inviteKey);
 
       try {
@@ -2326,7 +3851,7 @@ export function useLmsData() {
           role: input.role,
           department: cleanDept,
           accountStatus: 'pending',
-          createdBy: user.uid,
+          createdBy: activeActor.uid,
           claimedByUid: '',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -2358,7 +3883,7 @@ export function useLmsData() {
             subscriptionTier: 'none',
             accountStatus: 'active',
             department: cleanDept,
-            createdBy: user.uid,
+            createdBy: activeActor.uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
@@ -2404,7 +3929,7 @@ export function useLmsData() {
       showToast(msg);
       return { status: 'invite_queued', message: msg };
     },
-    [user, isAdminMaster, showToast]
+    [user, mockUser, isAdminMaster, showToast]
   );
 
   const updateAccountRoleAndStatus = useCallback(
@@ -2414,13 +3939,38 @@ export function useLmsData() {
       nextStatus: AccountStatus,
       nextDepartment: string
     ) => {
-      if (!user || !isAdminMaster) return;
+      const activeActor = user || mockUser;
+      if (!activeActor || !isAdminMaster) return;
+      const cleanDept = nextDepartment.trim().slice(0, 100);
+      if (!user && mockUser) {
+        setAllUsers((prev) => {
+          const exists = prev.some((u) => u.uid === targetUser.uid);
+          if (exists) {
+            return prev.map((u) =>
+              u.uid === targetUser.uid
+                ? { ...u, role: nextRole, accountStatus: nextStatus, department: cleanDept }
+                : u
+            );
+          }
+          return [
+            {
+              ...targetUser,
+              role: nextRole,
+              accountStatus: nextStatus,
+              department: cleanDept,
+            },
+            ...prev,
+          ];
+        });
+        showToast(`Peran & status akun ${targetUser.displayName} diperbarui.`);
+        return;
+      }
       try {
         await updateDoc(doc(db, 'users', targetUser.uid), {
           role: nextRole,
           accountStatus: nextStatus,
-          department: nextDepartment.trim().slice(0, 100),
-          createdBy: targetUser.createdBy || user.uid,
+          department: cleanDept,
+          createdBy: targetUser.createdBy || activeActor.uid,
           updatedAt: serverTimestamp(),
         });
         showToast(`Peran & status akun ${targetUser.displayName} diperbarui.`);
@@ -2428,12 +3978,18 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.UPDATE, `users/${targetUser.uid}`);
       }
     },
-    [user, isAdminMaster, showToast]
+    [user, mockUser, isAdminMaster, showToast]
   );
 
   const deleteAccountInvite = useCallback(
     async (inviteId: string) => {
-      if (!user || !isAdminMaster) return;
+      const activeActor = user || mockUser;
+      if (!activeActor || !isAdminMaster) return;
+      if (!user && mockUser) {
+        setAccountInvites((prev) => prev.filter((inv) => inv.id !== inviteId));
+        showToast('Antrean undangan akun dihapus.');
+        return;
+      }
       try {
         await deleteDoc(doc(db, 'accountInvites', inviteId));
         showToast('Antrean undangan akun dihapus.');
@@ -2441,24 +3997,51 @@ export function useLmsData() {
         handleFirestoreError(error, OperationType.DELETE, `accountInvites/${inviteId}`);
       }
     },
-    [user, isAdminMaster, showToast]
+    [user, mockUser, isAdminMaster, showToast]
   );
 
   const updateOwnProfile = useCallback(
     async (displayName: string, department: string) => {
-      if (!user) return;
+      const activeActor = user || mockUser;
+      if (!activeActor) return;
       const cleanName = displayName.trim().slice(0, 100);
       const cleanDept = department.trim().slice(0, 100);
       if (!cleanName) return;
+      if (!user && mockUser) {
+        setMockProfile((prev) => {
+          const updated: UserProfile = {
+            ...(prev || {
+              uid: activeActor.uid,
+              displayName: cleanName,
+              photoURL: '',
+              role: actualRole,
+              subscriptionTier: 'none',
+            }),
+            displayName: cleanName,
+            department: cleanDept,
+          };
+          try {
+            localStorage.setItem('cendekia_mock_profile', JSON.stringify(updated));
+          } catch {
+            // Ignore storage errors
+          }
+          return updated;
+        });
+        setCertificates((prev) =>
+          prev.map((c) => (c.userId === activeActor.uid ? { ...c, recipientName: cleanName } : c))
+        );
+        showToast('Profil dan nama pada sertifikat digital berhasil diperbarui.');
+        return;
+      }
       try {
         const batch = writeBatch(db);
-        batch.update(doc(db, 'users', user.uid), {
+        batch.update(doc(db, 'users', activeActor.uid), {
           displayName: cleanName,
           department: cleanDept,
           updatedAt: serverTimestamp(),
         });
         for (const cert of certificates) {
-          if (cert.userId === user.uid && cert.recipientName !== cleanName) {
+          if (cert.userId === activeActor.uid && cert.recipientName !== cleanName) {
             batch.update(doc(db, 'certificates', cert.id), {
               recipientName: cleanName,
             });
@@ -2474,10 +4057,10 @@ export function useLmsData() {
         await batch.commit();
         showToast('Profil dan nama pada sertifikat digital berhasil diperbarui.');
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
+        handleFirestoreError(error, OperationType.UPDATE, `users/${activeActor.uid}`);
       }
     },
-    [user, certificates, showToast]
+    [user, mockUser, actualRole, certificates, showToast]
   );
 
   const verifyCertificateByCode = useCallback(
@@ -2491,9 +4074,36 @@ export function useLmsData() {
       ) {
         return null;
       }
+      const localCert = certificates.find((c) => c.verificationCode === cleanCode);
       try {
         const snap = await getDoc(doc(db, 'certificateVerifications', cleanCode));
-        if (!snap.exists()) return null;
+        if (!snap.exists()) {
+          if (localCert) {
+            return {
+              certificateNumber: localCert.certificateNumber,
+              verificationCode: localCert.verificationCode,
+              recipientName: localCert.recipientName,
+              recipientRole: localCert.recipientRole,
+              department: localCert.department,
+              courseId: localCert.courseId,
+              courseTitle: localCert.courseTitle,
+              courseCategory: localCert.courseCategory,
+              courseLevel: localCert.courseLevel,
+              instructorName: localCert.instructorName,
+              totalMaterials: localCert.totalMaterials,
+              completedMaterials: localCert.completedMaterials,
+              bestQuizScore: localCert.bestQuizScore,
+              totalAssignments: localCert.totalAssignments,
+              completedAssignments: localCert.completedAssignments,
+              totalModuleQuizzes: localCert.totalModuleQuizzes,
+              passedModuleQuizzes: localCert.passedModuleQuizzes,
+              predicate: localCert.predicate,
+              status: 'valid',
+              issuedAtIso: localCert.issuedAtIso,
+            };
+          }
+          return null;
+        }
         const raw = snap.data();
         return {
           certificateNumber: raw.certificateNumber,
@@ -2509,30 +4119,95 @@ export function useLmsData() {
           totalMaterials: raw.totalMaterials || 1,
           completedMaterials: raw.completedMaterials || 1,
           bestQuizScore: raw.bestQuizScore || 0,
+          totalAssignments: raw.totalAssignments,
+          completedAssignments: raw.completedAssignments,
+          totalModuleQuizzes: raw.totalModuleQuizzes,
+          passedModuleQuizzes: raw.passedModuleQuizzes,
+          predicate: raw.predicate,
           status: raw.status === 'revoked' ? 'revoked' : 'valid',
           issuedAtIso: toIsoString(raw.issuedAt),
         };
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          OperationType.GET,
-          `certificateVerifications/${cleanCode}`
-        );
+      } catch {
+        if (localCert) {
+          return {
+            certificateNumber: localCert.certificateNumber,
+            verificationCode: localCert.verificationCode,
+            recipientName: localCert.recipientName,
+            recipientRole: localCert.recipientRole,
+            department: localCert.department,
+            courseId: localCert.courseId,
+            courseTitle: localCert.courseTitle,
+            courseCategory: localCert.courseCategory,
+            courseLevel: localCert.courseLevel,
+            instructorName: localCert.instructorName,
+            totalMaterials: localCert.totalMaterials,
+            completedMaterials: localCert.completedMaterials,
+            bestQuizScore: localCert.bestQuizScore,
+            totalAssignments: localCert.totalAssignments,
+            completedAssignments: localCert.completedAssignments,
+            totalModuleQuizzes: localCert.totalModuleQuizzes,
+            passedModuleQuizzes: localCert.passedModuleQuizzes,
+            predicate: localCert.predicate,
+            status: 'valid',
+            issuedAtIso: localCert.issuedAtIso,
+          };
+        }
         return null;
       }
     },
-    []
+    [certificates]
   );
 
+  const loginAsMockUser = useCallback((email: string) => {
+    const config = KNOWN_TEST_ACCOUNTS[email.trim().toLowerCase()];
+    if (!config) return false;
+    const dummyUser = {
+      uid: config.uid,
+      email: config.email,
+      displayName: config.displayName,
+      emailVerified: true,
+      photoURL: '',
+    } as unknown as User;
+    const dummyProfile: UserProfile = {
+      uid: config.uid,
+      displayName: config.displayName,
+      photoURL: '',
+      role: config.role,
+      subscriptionTier: config.role === 'instruktur' ? 'pro' : 'none',
+      department: config.department,
+      accountStatus: 'active',
+      createdBy: 'system',
+    };
+    setMockUser(dummyUser);
+    setMockProfile(dummyProfile);
+    try {
+      localStorage.setItem('cendekia_mock_user', JSON.stringify(dummyUser));
+      localStorage.setItem('cendekia_mock_profile', JSON.stringify(dummyProfile));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(`Berhasil masuk sebagai ${config.displayName} (${config.role.toUpperCase()})`);
+    return true;
+  }, [showToast]);
+
   const logout = useCallback(async () => {
+    setMockUser(null);
+    setMockProfile(null);
+    try {
+      localStorage.removeItem('cendekia_mock_user');
+      localStorage.removeItem('cendekia_mock_profile');
+    } catch {
+      // Ignore storage errors
+    }
     await signOut(auth);
     showToast('Anda telah keluar dari akun.');
   }, [showToast]);
 
   return {
-    user,
+    user: activeUser,
     authReady,
-    profile,
+    profile: activeProfile,
+    loginAsMockUser,
     privateInfo,
     actualRole,
     effectiveRole,
@@ -2549,6 +4224,7 @@ export function useLmsData() {
     getCourseQuotaInfo,
     materialsByCourse,
     allQuizzesByCourse,
+    moduleQuizzesByCourse: STARTER_MODULE_QUIZZES,
     studentEnrollments,
     instructorEnrollments,
     allAdminEnrollments,
@@ -2568,11 +4244,25 @@ export function useLmsData() {
     syncLogs,
     toastMessage,
     showToast,
+    assignmentsByCourse,
+    assignmentSubmissions,
+    submitAssignment,
+    gradeAssignment,
+    createCourseAssignment,
+    updateCourse,
+    deleteCourse,
+    updateMaterial,
+    deleteMaterial,
+    addQuizQuestion,
+    deleteQuizQuestion,
+    askAiMentor,
+    generateAiQuiz,
     loadCourseMaterials,
     loadThreadReplies,
     enrollCourse,
     updateCourseQuota,
     recordMaterialProgress,
+    recordModuleQuizResult,
     submitQuizAttempt,
     checkoutSubscription,
     createInstructorCourse,

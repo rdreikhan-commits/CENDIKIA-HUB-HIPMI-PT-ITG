@@ -39,10 +39,31 @@ function renderInline(text: string): React.ReactNode[] {
   });
 }
 
+function sanitizeRichHtml(rawHtml: string): string {
+  return rawHtml
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/href\s*=\s*(['"])\s*javascript:[^'"]*\1/gi, 'href="#"');
+}
+
 export const MarkdownContent: React.FC<MarkdownContentProps> = ({
   content,
   className = '',
 }) => {
+  const isHtmlFormatted = /<(p|h1|h2|h3|ul|ol|blockquote|table|div|strong|em|u|b|i|br)\b/i.test(
+    content.trim()
+  );
+
+  if (isHtmlFormatted) {
+    return (
+      <div
+        className={`space-y-2.5 text-sm text-slate-700 leading-relaxed [&_h1]:text-xl [&_h1]:font-extrabold [&_h1]:text-slate-900 [&_h1]:pt-2 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 [&_h2]:pt-3 [&_h2]:pb-1 [&_h2]:border-b [&_h2]:border-slate-100 [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-slate-900 [&_h3]:pt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_blockquote]:border-l-4 [&_blockquote]:border-[#0FA3B1] [&_blockquote]:bg-cyan-50/50 [&_blockquote]:px-4 [&_blockquote]:py-2 [&_blockquote]:rounded-r-xl [&_a]:text-[#0B8391] [&_a]:underline [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-slate-300 [&_th]:bg-slate-100 [&_th]:p-2 [&_td]:border [&_td]:border-slate-300 [&_td]:p-2 ${className}`}
+        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(content) }}
+      />
+    );
+  }
+
   const lines = content.replace(/\r\n/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
   let i = 0;

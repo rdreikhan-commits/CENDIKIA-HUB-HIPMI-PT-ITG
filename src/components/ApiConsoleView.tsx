@@ -177,7 +177,7 @@ export const ApiConsoleView: React.FC<ApiConsoleViewProps> = ({
           Integrasi REST API & Dokumentasi Interaktif
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          Hubungkan CendekiaHub dengan sistem LMS eksternal (Moodle, Canvas, Siakad) melalui REST API berstandar OpenAPI 3.0 dan autentikasi X-API-Key.
+          Hubungkan LIK Academy (By HIPMI PT ITG) dengan sistem LMS eksternal (Moodle, Canvas, Siakad) melalui REST API berstandar OpenAPI 3.0 dan autentikasi X-API-Key.
         </p>
       </div>
 

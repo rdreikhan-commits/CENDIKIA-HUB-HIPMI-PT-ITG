@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { CertificateRecord, ROLE_LABELS } from '../types/lms';
 
@@ -30,9 +31,18 @@ export function getCertificateVerifyUrl(verificationCode: string): string {
   return `/?verify=${encodeURIComponent(cleanCode)}`;
 }
 
+export function deriveCertificatePredicate(cert: CertificateRecord): string {
+  if (cert.predicate && cert.predicate.trim()) return cert.predicate.trim();
+  const score = cert.bestQuizScore > 0 ? cert.bestQuizScore : 100;
+  if (score >= 90) return 'Sangat Memuaskan (Cum Laude)';
+  if (score >= 80) return 'Sangat Baik';
+  if (score >= 70) return 'Kompeten & Lulus';
+  return 'Tuntas';
+}
+
 export async function generateQrDataUrl(text: string): Promise<string> {
   return QRCode.toDataURL(text, {
-    width: 180,
+    width: 240,
     margin: 1,
     color: {
       dark: '#0f172a',
@@ -41,12 +51,17 @@ export async function generateQrDataUrl(text: string): Promise<string> {
   });
 }
 
-export async function downloadDigitalCertificateHtml(cert: CertificateRecord) {
+/**
+ * Menghasilkan dan mengunduh sertifikat digital resmi dalam format PDF (A4 Landscape).
+ */
+export async function downloadDigitalCertificatePdf(cert: CertificateRecord) {
   const issuedDate = new Date(cert.issuedAtIso).toLocaleDateString('id-ID', {
     dateStyle: 'long',
   });
   const roleLabel = ROLE_LABELS[cert.recipientRole] || 'Pembelajar';
   const verifyUrl = getCertificateVerifyUrl(cert.verificationCode);
+  const predicate = deriveCertificatePredicate(cert);
+
   let qrDataUrl = '';
   try {
     qrDataUrl = await generateQrDataUrl(verifyUrl);
@@ -54,190 +69,246 @@ export async function downloadDigitalCertificateHtml(cert: CertificateRecord) {
     qrDataUrl = '';
   }
 
-  const html = `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>Sertifikat Digital CendekiaHub — ${cert.courseTitle}</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 40px 24px;
-      background: #f1f5f9;
-      font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, -apple-system, sans-serif;
-      color: #0f172a;
-      display: flex;
-      justify-content: center;
-    }
-    .sheet {
-      width: 100%;
-      max-width: 920px;
-      background: #ffffff;
-      border: 2px solid #0f172a;
-      padding: 48px 56px;
-      position: relative;
-    }
-    .inner-frame {
-      border: 1px solid #cbd5e1;
-      padding: 40px 44px;
-    }
-    .top-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 20px;
-      margin-bottom: 32px;
-      font-size: 12px;
-      color: #475569;
-    }
-    .brand {
-      font-weight: 700;
-      font-size: 16px;
-      color: #0f172a;
-      letter-spacing: -0.02em;
-    }
-    .mono {
-      font-family: 'JetBrains Mono', ui-monospace, monospace;
-      color: #1e293b;
-    }
-    .kicker {
-      font-size: 12px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: #2563eb;
-      font-weight: 700;
-      margin: 0 0 12px;
-    }
-    h1 {
-      font-size: 38px;
-      font-weight: 700;
-      margin: 0 0 12px;
-      letter-spacing: -0.02em;
-      color: #0f172a;
-    }
-    .lead {
-      font-size: 15px;
-      color: #475569;
-      margin: 0 0 18px;
-      line-height: 1.6;
-    }
-    h2 {
-      font-size: 24px;
-      color: #1d4ed8;
-      margin: 0 0 12px;
-      font-weight: 700;
-    }
-    .course-meta {
-      font-size: 13px;
-      color: #475569;
-      margin-bottom: 36px;
-    }
-    .footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 24px;
-      border-top: 1px solid #e2e8f0;
-      padding-top: 24px;
-      font-size: 12px;
-    }
-    .sig-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(150px, 1fr));
-      gap: 24px;
-      flex: 1;
-    }
-    .sig-label {
-      color: #64748b;
-      margin-bottom: 6px;
-    }
-    .sig-val {
-      font-weight: 600;
-      color: #0f172a;
-      font-size: 13px;
-    }
-    .qr-box {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .qr-box img {
-      width: 78px;
-      height: 78px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      padding: 4px;
-      border-radius: 4px;
-    }
-    @media print {
-      body { background: #ffffff; padding: 0; }
-      .sheet { border-width: 1px; max-width: none; }
-    }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="inner-frame">
-      <div class="top-row">
-        <div>
-          <div class="brand">CendekiaHub</div>
-          <div>Sertifikat Kelulusan Digital Resmi</div>
-        </div>
-        <div style="text-align:right">
-          <div class="mono">No. ${cert.certificateNumber}</div>
-          <div class="mono" style="margin-top:4px;color:#64748b;">Kode: ${cert.verificationCode}</div>
-        </div>
-      </div>
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  });
 
-      <p class="kicker">Diberikan Kepada</p>
-      <h1>${cert.recipientName}</h1>
-      <p class="lead">
-        ${roleLabel}${cert.department ? ` (${cert.department})` : ''} telah menyelesaikan 100% seluruh modul materi pembelajaran (${cert.completedMaterials}/${cert.totalMaterials} modul) pada kursus:
-      </p>
+  const pageW = 297;
+  const pageH = 210;
 
-      <h2>${cert.courseTitle}</h2>
-      <div class="course-meta">
-        Bidang ${cert.courseCategory} · Tingkat ${cert.courseLevel}${
-          cert.bestQuizScore > 0 ? ` · Nilai Evaluasi Terbaik: ${cert.bestQuizScore}/100` : ''
-        }
-      </div>
+  // Latar bersih putih gading halus
+  doc.setFillColor(255, 255, 255);
+  doc.rect(0, 0, pageW, pageH, 'F');
 
-      <div class="footer">
-        <div class="sig-grid">
-          <div>
-            <div class="sig-label">Tanggal Diterbitkan</div>
-            <div class="sig-val">${issuedDate}</div>
-          </div>
-          <div>
-            <div class="sig-label">Pengajar / Instruktur</div>
-            <div class="sig-val">${cert.instructorName}</div>
-          </div>
-        </div>
-        <div class="qr-box">
-          ${qrDataUrl ? `<img src="${qrDataUrl}" alt="QR Verifikasi Sertifikat ${cert.verificationCode}" />` : ''}
-          <div>
-            <div class="sig-label" style="margin-bottom:3px;">Pindai QR untuk Cek Keaslian</div>
-            <div class="sig-val mono" style="font-size:12px;">${cert.verificationCode}</div>
-            <div style="font-size:10px;color:#64748b;margin-top:4px;word-break:break-all;max-width:210px;">${verifyUrl}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
+  // Bingkai ganda bergaya institusional LIK ITG & HIPMI PT ITG
+  doc.setDrawColor(15, 23, 42); // slate-900
+  doc.setLineWidth(1.1);
+  doc.rect(10, 10, pageW - 20, pageH - 20);
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `Sertifikat-${cert.certificateNumber}.html`;
-  a.click();
-  URL.revokeObjectURL(url);
+  doc.setDrawColor(203, 213, 225); // slate-300
+  doc.setLineWidth(0.35);
+  doc.rect(13.5, 13.5, pageW - 27, pageH - 27);
+
+  // Pita aksen atas (Navy + Emerald stripe)
+  doc.setFillColor(15, 23, 42);
+  doc.rect(13.5, 13.5, pageW - 27, 4, 'F');
+  doc.setFillColor(16, 185, 129); // emerald-500
+  doc.rect(13.5, 17.5, pageW - 27, 1.1, 'F');
+
+  // Header kiri: Identitas LIK Academy
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  doc.text('LIK ACADEMY', 22, 28);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text('By HIPMI PT ITG · Lembaga Inkubasi Kewirausahaan Institut Teknologi Garut', 22, 33);
+
+  // Header kanan: Nomor sertifikat & tanggal terbit
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`No. Sertifikat: ${cert.certificateNumber}`, pageW - 22, 27.5, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Diterbitkan pada ${issuedDate}`, pageW - 22, 33, { align: 'right' });
+
+  // Garis pemisah header
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(22, 37.5, pageW - 22, 37.5);
+
+  // Judul Sertifikat
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(5, 150, 105); // emerald-600
+  doc.text('SERTIFIKAT KOMPETENSI & KELULUSAN PROGRAM', 22, 46.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Diberikan secara resmi kepada:', 22, 54);
+
+  // Nama Penerima
+  doc.setFont('times', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor(15, 23, 42);
+  doc.text(cert.recipientName || 'Peserta LIK Academy', 22, 65.5);
+
+  // Role & Program Studi / Unit
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  const deptText = cert.department ? ` — ${cert.department}` : '';
+  doc.text(`${roleLabel}${deptText}`, 22, 72.5);
+
+  // Pill Predikat di kanan atas area penerima
+  doc.setFillColor(236, 253, 245); // emerald-50
+  doc.setDrawColor(167, 243, 208); // emerald-200
+  doc.roundedRect(pageW - 92, 53, 70, 14, 2, 2, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(4, 120, 87);
+  doc.text('PREDIKAT KELULUSAN', pageW - 57, 58.5, { align: 'center' });
+  doc.setFontSize(9.5);
+  doc.text(predicate, pageW - 57, 64, { align: 'center' });
+
+  // Keterangan penyelesaian & Nama Kelas
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'Telah menuntaskan seluruh sub-modul pembelajaran, tugas praktik modul, kuis evaluasi per modul, serta Ujian Komprehensif Akhir pada kelas:',
+    22,
+    83,
+    { maxWidth: pageW - 44 }
+  );
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15.5);
+  doc.setTextColor(15, 23, 42);
+  const courseTitleLines = doc.splitTextToSize(cert.courseTitle, pageW - 44) as string[];
+  doc.text(courseTitleLines.slice(0, 2), 22, 92.5);
+
+  const levelY = courseTitleLines.length > 1 ? 105 : 99;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Level Kompetensi: ${cert.courseLevel}  ·  Penyelenggara: LIK Academy (By HIPMI PT ITG)`, 22, levelY);
+
+  // 4 Kartu Metrik Kelulusan & Evaluasi
+  const cardY = levelY + 5.5;
+  const totalWidth = pageW - 44; // 253 mm
+  const gap = 4;
+  const cardW = (totalWidth - gap * 3) / 4; // ~60.25 mm
+  const cardH = 19;
+
+  const totalAsg = cert.totalAssignments ?? 0;
+  const completedAsg = cert.completedAssignments ?? 0;
+  const totalModuleQuizzes = cert.totalModuleQuizzes ?? 0;
+  const passedModuleQuizzes = cert.passedModuleQuizzes ?? 0;
+
+  const metricBoxes = [
+    {
+      label: 'MATERI DISELESAIKAN',
+      value: `${cert.completedMaterials}/${cert.totalMaterials} Bagian`,
+      sub: '100% Kurikulum Tuntas',
+    },
+    {
+      label: 'TUGAS PRAKTIK MODUL',
+      value: totalAsg > 0 ? `${completedAsg}/${totalAsg} Tugas` : 'Terpenuhi',
+      sub: totalAsg > 0 && completedAsg >= totalAsg ? 'Semua Tugas Terkumpul' : 'Portofolio Praktik',
+    },
+    {
+      label: 'KUIS EVALUASI MODUL',
+      value: totalModuleQuizzes > 0 ? `${passedModuleQuizzes}/${totalModuleQuizzes} Lulus` : 'Terverifikasi',
+      sub: 'Evaluasi Bertahap Modul',
+    },
+    {
+      label: 'UJIAN KOMPREHENSIF',
+      value: cert.bestQuizScore > 0 ? `${cert.bestQuizScore}%` : 'Tuntas',
+      sub: cert.bestQuizScore > 0 ? 'Lulus Evaluasi Akhir' : 'Kelulusan Kurikulum',
+    },
+  ];
+
+  metricBoxes.forEach((box, idx) => {
+    const x = 22 + idx * (cardW + gap);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(x, cardY, cardW, cardH, 1.8, 1.8, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    doc.setTextColor(100, 116, 139);
+    doc.text(box.label, x + 3.5, cardY + 5.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(box.value, x + 3.5, cardY + 11.8);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(5, 150, 105);
+    doc.text(box.sub, x + 3.5, cardY + 16.5);
+  });
+
+  // Ringkasan Modul yang Dikuasai
+  const modulesY = cardY + cardH + 6.5;
+  if (cert.completedModuleTitles && cert.completedModuleTitles.length > 0) {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('KOMPETENSI MODUL YANG DIKUASAI:', 22, modulesY);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    const joinedModules = cert.completedModuleTitles.join('  •  ');
+    const wrappedModules = doc.splitTextToSize(joinedModules, pageW - 44) as string[];
+    doc.text(wrappedModules.slice(0, 2), 22, modulesY + 4.5);
+  }
+
+  // Footer: QR Verifikasi + Instruktur + Otorisasi LIK ITG
+  const footerTop = 160;
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(22, footerTop - 4, pageW - 22, footerTop - 4);
+
+  // Blok kiri: QR Code + info verifikasi
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', 22, footerTop, 24, 24);
+  } else {
+    doc.setDrawColor(203, 213, 225);
+    doc.rect(22, footerTop, 24, 24);
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('VERIFIKASI KEASLIAN DIGITAL', 50, footerTop + 4.5);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(5, 150, 105);
+  doc.text(`Kode: ${cert.verificationCode}`, 50, footerTop + 10);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(100, 116, 139);
+  const urlLines = doc.splitTextToSize(verifyUrl, 85) as string[];
+  doc.text(urlLines.slice(0, 2), 50, footerTop + 15);
+  doc.text('Pindai QR untuk memvalidasi status lulus.', 50, footerTop + 23);
+
+  // Blok tengah: Instruktur Kelas
+  doc.setDrawColor(148, 163, 184);
+  doc.line(148, footerTop + 16, 204, footerTop + 16);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(cert.instructorName || 'Tim Mentor LIK Academy', 148, footerTop + 20.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Instruktur & Kurator Program', 148, footerTop + 24.5);
+
+  // Blok kanan: Pengelola LIK Academy & HIPMI PT ITG
+  doc.setDrawColor(148, 163, 184);
+  doc.line(214, footerTop + 16, pageW - 22, footerTop + 16);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('LIK Academy (By HIPMI PT ITG)', 214, footerTop + 20.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Pengelola Akademik & Inkubasi ITG', 214, footerTop + 24.5);
+
+  doc.save(`Sertifikat-${cert.certificateNumber}.pdf`);
 }

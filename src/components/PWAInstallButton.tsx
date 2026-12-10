@@ -37,7 +37,7 @@ export const PWAInstallButton: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
             <div className="w-full max-w-sm rounded-xl bg-white border border-slate-200 p-6">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-semibold text-slate-900">Instal CendekiaHub di iOS</h3>
+                <h3 className="text-base font-semibold text-slate-900">Instal LIK Academy di iOS</h3>
                 <button
                   onClick={() => setShowIOSGuide(false)}
                   className="p-1 text-slate-400 hover:text-slate-600 rounded-md"
@@ -49,7 +49,7 @@ export const PWAInstallButton: React.FC = () => {
               <ol className="space-y-2 text-sm text-slate-600 list-decimal pl-4">
                 <li>Ketuk tombol <strong>Bagikan (Share)</strong> pada bilah Safari.</li>
                 <li>Gulir ke bawah lalu pilih <strong>Tambahkan ke Layar Utama (Add to Home Screen)</strong>.</li>
-                <li>Ketuk <strong>Tambah</strong> untuk membuka CendekiaHub sebagai aplikasi mandiri.</li>
+                <li>Ketuk <strong>Tambah</strong> untuk membuka LIK Academy sebagai aplikasi mandiri.</li>
               </ol>
               <button
                 onClick={() => setShowIOSGuide(false)}

@@ -7,40 +7,46 @@ import {
   Bell,
   BookOpen,
   BookPlus,
+  Building2,
   CalendarClock,
   Check,
-  CreditCard,
+  ChevronDown,
+  ChevronRight,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageSquare,
-  QrCode,
+  Search,
   ShieldCheck,
-  Terminal,
+  User,
   Video,
   X,
 } from 'lucide-react';
 import { AdminMasterConsoleView } from './components/AdminMasterConsoleView';
 import { AnalyticsView } from './components/AnalyticsView';
-import { ApiConsoleView } from './components/ApiConsoleView';
 import { AuthModal } from './components/AuthModal';
 import { CertificateVerificationSection } from './components/CertificateVerificationSection';
 import { CourseCatalogView } from './components/CourseCatalogView';
 import { CourseDetailView } from './components/CourseDetailView';
-import { EventsAndMeetView } from './components/EventsAndMeetView';
+import {
+  EVENT_SIDEBAR_OPTIONS,
+  EventsAndMeetView,
+  EventSidebarFilter,
+} from './components/EventsAndMeetView';
 import { ExamScheduleView } from './components/ExamScheduleView';
 import { ForumView } from './components/ForumView';
 import { InstructorStudioView } from './components/InstructorStudioView';
+import { LikProfileView } from './components/LikProfileView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { PublicWebsitePortal } from './components/PublicWebsitePortal';
 import { StudentDashboardView } from './components/StudentDashboardView';
 import { StudentProfileView } from './components/StudentProfileView';
-import { SubscriptionView } from './components/SubscriptionView';
 import { useLmsData } from './hooks/useLmsData';
 import { AppView, NormalizedRole, ROLE_LABELS } from './types/lms';
 
 const VIEW_LABELS: Record<AppView, string> = {
+  lik_profile: 'Profil LIK ITG',
   dashboard: 'Dashboard',
   catalog: 'Katalog Kursus',
   course_detail: 'Ruang Belajar',
@@ -73,18 +79,6 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           ],
         },
       ];
-    case 'staff':
-      return [
-        {
-          title: 'Portal Staf Akademik',
-          items: [
-            { id: 'events', label: 'Event & Sesi Meet', icon: Video },
-            { id: 'exams', label: 'Operasional Ujian', icon: CalendarClock },
-            { id: 'forum', label: 'Moderasi Forum', icon: MessageSquare },
-            { id: 'api_console', label: 'Integrasi REST API', icon: Terminal },
-          ],
-        },
-      ];
     case 'dosen':
       return [
         {
@@ -95,7 +89,6 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
             { id: 'analytics', label: 'Analitik Kelas', icon: BarChart3 },
             { id: 'exams', label: 'Jadwal Ujian', icon: CalendarClock },
             { id: 'forum', label: 'Forum Kelas', icon: MessageSquare },
-            { id: 'api_console', label: 'Integrasi API Siakad', icon: Terminal },
           ],
         },
       ];
@@ -107,10 +100,8 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
             { id: 'instructor_studio', label: 'Studio Instruktur & Kuota', icon: BookPlus },
             { id: 'events', label: 'Event & Sesi Meet', icon: Video },
             { id: 'analytics', label: 'Analitik Performa', icon: BarChart3 },
-            { id: 'subscription', label: 'Langganan Bulanan', icon: CreditCard },
             { id: 'exams', label: 'Jadwal Ujian', icon: CalendarClock },
             { id: 'forum', label: 'Forum Diskusi', icon: MessageSquare },
-            { id: 'api_console', label: 'Integrasi REST API', icon: Terminal },
           ],
         },
       ];
@@ -128,6 +119,7 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           ],
         },
       ];
+    case 'staff':
     case 'pelajar':
     default:
       return [
@@ -142,10 +134,6 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
             { id: 'profile', label: 'Profil & Sertifikat', icon: Award },
           ],
         },
-        {
-          title: 'Karier Pengajar',
-          items: [{ id: 'subscription', label: 'Upgrade ke Instruktur', icon: CreditCard }],
-        },
       ];
   }
 }
@@ -158,6 +146,12 @@ export default function App() {
   }, []);
 
   const [activeView, setActiveView] = useState<AppView>('dashboard');
+  const [eventScope, setEventScope] = useState<EventSidebarFilter>('all');
+  const [eventsMenuExpanded, setEventsMenuExpanded] = useState(false);
+  const [collapsedNavGroups, setCollapsedNavGroups] = useState<Record<string, boolean>>({});
+  const toggleNavGroup = (title: string) =>
+    setCollapsedNavGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+  const [showLikPublicHome, setShowLikPublicHome] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
   const [profileHighlightCourseId, setProfileHighlightCourseId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -178,7 +172,16 @@ export default function App() {
   }, [activeView, selectedCourse?.id, lms.loadCourseMaterials]);
 
   const roleKey: NormalizedRole = lms.actualRole;
-  const navGroups = useMemo(() => getNavGroupsForRole(roleKey), [roleKey]);
+  const navGroups = useMemo(
+    () => [
+      ...getNavGroupsForRole(roleKey),
+      {
+        title: 'Kolaborasi LIK ITG',
+        items: [{ id: 'lik_profile' as AppView, label: 'Profil LIK ITG', icon: Building2 }],
+      },
+    ],
+    [roleKey]
+  );
 
   const allowedViewIds = useMemo(() => {
     const ids = new Set<AppView>();
@@ -266,19 +269,24 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
-          <p className="text-base font-bold text-slate-900">CendekiaHub</p>
-          <p className="text-xs text-slate-500">Memuat portal...</p>
+          <p className="text-base font-bold text-slate-900">LIK Academy</p>
+          <p className="text-xs text-slate-500">By HIPMI PT ITG · Memuat portal...</p>
         </div>
       </div>
     );
   }
 
-  // Public Website Portal before login
-  if (!lms.user) {
+  // Public Website Portal before login (or when viewing LIK ITG main portal)
+  if (!lms.user || showLikPublicHome) {
     return (
       <>
         <PublicWebsitePortal
           initialVerifyCode={initialVerifyCode}
+          isLoggedIn={!!lms.user}
+          onEnterLms={() => {
+            setShowLikPublicHome(false);
+            scrollWindowTop();
+          }}
           onOpenAuth={openAuthModal}
           onVerifyCertificate={lms.verifyCertificateByCode}
         />
@@ -287,10 +295,11 @@ export default function App() {
           isOpen={authModalOpen}
           initialMode={authInitialMode}
           onClose={() => setAuthModalOpen(false)}
+          onLoginMock={lms.loginAsMockUser}
         />
 
         {lms.toastMessage && (
-          <div className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg bg-slate-900 text-white px-4 py-3 text-xs font-medium shadow-lg flex items-center gap-3 print:hidden">
+          <div className="fixed top-20 right-4 z-50 max-w-sm rounded-lg bg-slate-900 text-white px-4 py-3 text-xs font-medium shadow-lg flex items-center gap-3 print:hidden">
             <span className="leading-relaxed">{lms.toastMessage}</span>
             <button
               type="button"
@@ -311,78 +320,167 @@ export default function App() {
   const canOpenProfile = allowedViewIds.has('profile');
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-[#F3FAFB] text-slate-900 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30 print:hidden">
-        <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-teal-100 z-30 print:hidden">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-teal-100 bg-gradient-to-r from-[#064E63] to-[#0B8391] text-white">
           <button
             onClick={() => navigateTo(navGroups[0]?.items[0]?.id || 'dashboard')}
-            className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 text-left"
           >
-            CendekiaHub
+            <div className="w-8 h-8 rounded-xl bg-[#FFE066] flex items-center justify-center text-[#064E63] font-extrabold text-sm shadow-xs shrink-0">
+              🎓
+            </div>
+            <div className="min-w-0">
+              <span className="text-sm font-extrabold tracking-tight text-white block leading-tight">
+                LIK Academy
+              </span>
+              <span className="text-[10px] text-cyan-100 font-semibold block leading-tight">
+                By HIPMI PT ITG
+              </span>
+            </div>
           </button>
-          <span className="text-[11px] font-medium text-blue-700 whitespace-nowrap">
+          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-[#FFE066] whitespace-nowrap">
             {ROLE_LABELS[lms.actualRole]}
           </span>
         </div>
 
-        <nav className="flex-1 px-3 py-5 space-y-6 overflow-y-auto">
-          {navGroups.map((group) => (
-            <div key={group.title}>
-              <p className="px-3 text-[11px] font-semibold text-slate-400 mb-2">
-                {group.title}
-              </p>
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    activeView === item.id ||
-                    (item.id === 'catalog' && activeView === 'course_detail');
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => navigateTo(item.id)}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                        isActive
-                          ? 'bg-blue-50 text-blue-700'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </button>
-                  );
-                })}
+        <nav className="flex-1 px-3 py-5 space-y-4 overflow-y-auto">
+          {navGroups.map((group) => {
+            const isGroupCollapsed = Boolean(collapsedNavGroups[group.title]);
+            return (
+              <div key={group.title}>
+                <button
+                  type="button"
+                  onClick={() => toggleNavGroup(group.title)}
+                  className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 mb-1.5 transition-colors"
+                >
+                  <span className="truncate">{group.title}</span>
+                  {isGroupCollapsed ? (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                </button>
+                {!isGroupCollapsed && (
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const isEventsItem = item.id === 'events';
+                      const isActive =
+                        activeView === item.id ||
+                        (item.id === 'catalog' && activeView === 'course_detail');
+                      const isSubOpen = isEventsItem && eventsMenuExpanded;
+                      return (
+                        <div key={item.id} className="space-y-1">
+                          <button
+                            onClick={() => {
+                              if (isEventsItem) {
+                                setEventsMenuExpanded((v) => !v);
+                                if (activeView !== 'events') {
+                                  navigateTo('events');
+                                }
+                                return;
+                              }
+                              navigateTo(item.id);
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-sm font-semibold transition-all whitespace-nowrap ${
+                              isActive
+                                ? 'bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] text-white shadow-sm'
+                                : 'text-slate-600 hover:bg-cyan-50 hover:text-[#084C61]'
+                            }`}
+                          >
+                            <span className="flex items-center gap-3 min-w-0">
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            {isEventsItem &&
+                              (isSubOpen ? (
+                                <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                              ))}
+                          </button>
+
+                          {isSubOpen && (
+                            <div className="ml-5 pl-3 border-l-2 border-teal-100 space-y-0.5 py-1">
+                              {EVENT_SIDEBAR_OPTIONS.map((opt) => {
+                                const isSubActive = activeView === 'events' && eventScope === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setEventScope(opt.id);
+                                      setEventsMenuExpanded(true);
+                                      navigateTo('events');
+                                    }}
+                                    className={`w-full text-left px-3 py-1.5 rounded-xl text-xs transition-colors ${
+                                      isSubActive
+                                        ? 'bg-cyan-50 text-[#084C61] font-extrabold'
+                                        : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 font-medium'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
 
-        <div className="p-4 border-t border-slate-200">
-          <div className="flex items-center justify-between gap-2">
+        {/* Profile Card with Progress Bar at Bottom */}
+        <div className="p-4 border-t border-slate-200/80 bg-slate-50/50 space-y-3">
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[11px] font-semibold">
+              <span className="text-slate-500">Kelengkapan Profil</span>
+              <span className="text-emerald-700 font-bold">85%</span>
+            </div>
+            <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+              <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: '85%' }} />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
             {canOpenProfile ? (
               <button
                 onClick={() => openCertificateInProfile()}
-                className="min-w-0 text-left hover:opacity-80 transition-opacity"
+                className="min-w-0 text-left hover:opacity-80 transition-opacity flex items-center gap-2.5"
                 title="Buka Profil & Sertifikat"
               >
-                <p className="text-xs font-semibold text-slate-900 truncate">
-                  {lms.profile?.displayName || lms.user.displayName || 'Pengguna'}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {ROLE_LABELS[lms.actualRole]}
-                  {lms.profile?.department ? ` · ${lms.profile.department}` : ''}
-                </p>
+                <div className="w-8 h-8 rounded-full border-2 border-emerald-500 bg-slate-800 flex items-center justify-center text-emerald-300 font-bold text-xs shrink-0 shadow-2xs">
+                  {(lms.profile?.displayName || lms.user?.displayName || 'P')[0].toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    {lms.profile?.displayName || lms.user.displayName || 'Pengguna'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    {ROLE_LABELS[lms.actualRole]}
+                  </p>
+                </div>
               </button>
             ) : (
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-900 truncate">
-                  {lms.profile?.displayName || lms.user.displayName || 'Pengguna'}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {ROLE_LABELS[lms.actualRole]}
-                  {lms.profile?.department ? ` · ${lms.profile.department}` : ''}
-                </p>
+              <div className="min-w-0 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full border-2 border-emerald-500 bg-slate-800 flex items-center justify-center text-emerald-300 font-bold text-xs shrink-0 shadow-2xs">
+                  {(lms.profile?.displayName || lms.user?.displayName || 'P')[0].toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 truncate">
+                    {lms.profile?.displayName || lms.user.displayName || 'Pengguna'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    {ROLE_LABELS[lms.actualRole]}
+                  </p>
+                </div>
               </div>
             )}
             <button
@@ -406,7 +504,10 @@ export default function App() {
           />
           <aside className="relative w-64 max-w-full bg-white h-full border-r border-slate-200 flex flex-col z-10">
             <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200">
-              <span className="text-lg font-bold text-slate-900">CendekiaHub</span>
+              <div>
+                <span className="text-base font-extrabold text-slate-900 block leading-tight">LIK Academy</span>
+                <span className="text-[10px] text-slate-500 font-medium block leading-tight">By HIPMI PT ITG</span>
+              </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 className="p-1.5 text-slate-500"
@@ -415,33 +516,90 @@ export default function App() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-6 overflow-y-auto">
-              {navGroups.map((group) => (
-                <div key={group.title}>
-                  <p className="px-3 text-[11px] font-semibold text-slate-400 mb-2">
-                    {group.title}
-                  </p>
-                  <div className="space-y-1">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => navigateTo(item.id)}
-                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                            activeView === item.id
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
+            <nav className="flex-1 p-3 space-y-4 overflow-y-auto">
+              {navGroups.map((group) => {
+                const isGroupCollapsed = Boolean(collapsedNavGroups[group.title]);
+                return (
+                  <div key={group.title}>
+                    <button
+                      type="button"
+                      onClick={() => toggleNavGroup(group.title)}
+                      className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 mb-1.5"
+                    >
+                      <span className="truncate">{group.title}</span>
+                      {isGroupCollapsed ? (
+                        <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                    </button>
+                    {!isGroupCollapsed && (
+                      <div className="space-y-1">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const isEventsItem = item.id === 'events';
+                          const isSubOpen = isEventsItem && eventsMenuExpanded;
+                          return (
+                            <div key={item.id} className="space-y-1">
+                              <button
+                                onClick={() => {
+                                  if (isEventsItem) {
+                                    setEventsMenuExpanded((v) => !v);
+                                    if (activeView !== 'events') {
+                                      navigateTo('events');
+                                    }
+                                    return;
+                                  }
+                                  navigateTo(item.id);
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold ${
+                                  activeView === item.id
+                                    ? 'bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] text-white'
+                                    : 'text-slate-700 hover:bg-cyan-50'
+                                }`}
+                              >
+                                <span className="flex items-center gap-3 min-w-0">
+                                  <Icon className="w-4 h-4 shrink-0" />
+                                  <span className="truncate">{item.label}</span>
+                                </span>
+                                {isEventsItem &&
+                                  (isSubOpen ? (
+                                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                                  ) : (
+                                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                                  ))}
+                              </button>
+
+                              {isSubOpen && (
+                                <div className="ml-5 pl-3 border-l-2 border-teal-100 space-y-0.5 py-1">
+                                  {EVENT_SIDEBAR_OPTIONS.map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setEventScope(opt.id);
+                                        setEventsMenuExpanded(true);
+                                        navigateTo('events');
+                                      }}
+                                      className={`w-full text-left px-3 py-1.5 rounded-xl text-xs ${
+                                        activeView === 'events' && eventScope === opt.id
+                                          ? 'bg-cyan-50 text-[#084C61] font-extrabold'
+                                          : 'text-slate-500 hover:bg-slate-50 font-medium'
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </nav>
             <div className="p-4 border-t border-slate-200 flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -471,7 +629,7 @@ export default function App() {
       {/* Main Column */}
       <div className="flex-1 lg:pl-64 print:pl-0 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="h-16 sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
+        <header className="h-16 sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-teal-100 px-4 sm:px-8 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -494,15 +652,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setVerifyModalCode('')}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-            >
-              <QrCode className="w-3.5 h-3.5 text-blue-600" />
-              Cek QR Sertifikat
-            </button>
-
             <PWAInstallButton />
 
             {/* In-App Notification Bell */}
@@ -622,7 +771,7 @@ export default function App() {
                 Akun Anda Sedang Ditangguhkan
               </h1>
               <p className="text-sm text-slate-600 mt-2 mb-5">
-                Akses ke portal CendekiaHub untuk akun ini telah dinonaktifkan sementara oleh Admin Master. Hubungi administrator institusi Anda untuk mengaktifkan kembali.
+                Akses ke portal LIK Academy (By HIPMI PT ITG) untuk akun ini telah dinonaktifkan sementara oleh Admin Master. Hubungi administrator institusi Anda untuk mengaktifkan kembali.
               </p>
               <button
                 onClick={() => void lms.logout()}
@@ -670,6 +819,8 @@ export default function App() {
                   onOpenProfile={openCertificateInProfile}
                   onVerifyCode={(code) => setVerifyModalCode(code)}
                   onMarkAttending={lms.markEventAttending}
+                  onSubmitFeedback={lms.submitEventFeedback}
+                  onCreateEvent={lms.createEventSession}
                 />
               )}
 
@@ -679,6 +830,7 @@ export default function App() {
                   enrollments={lms.studentEnrollments}
                   courseQuotas={lms.courseQuotas}
                   onSelectCourse={openCourse}
+                  onEnroll={lms.enrollCourse}
                 />
               )}
 
@@ -689,6 +841,7 @@ export default function App() {
                     course={selectedCourse}
                     materials={lms.materialsByCourse[selectedCourse.id] || []}
                     quiz={lms.allQuizzesByCourse[selectedCourse.id]}
+                    moduleQuizzes={lms.moduleQuizzesByCourse[selectedCourse.id] || []}
                     enrollment={lms.studentEnrollments.find(
                       (e) => e.courseId === selectedCourse.id
                     )}
@@ -698,6 +851,12 @@ export default function App() {
                     )}
                     attempts={lms.studentAttempts}
                     events={lms.events}
+                    assignments={lms.assignmentsByCourse[selectedCourse.id] || []}
+                    submissions={lms.assignmentSubmissions.filter((s) => s.courseId === selectedCourse.id)}
+                    currentUserId={lms.user?.uid}
+                    onSubmitAssignment={lms.submitAssignment}
+                    onSubmitModuleQuiz={lms.recordModuleQuizResult}
+                    onAskAiMentor={lms.askAiMentor}
                     userLoggedIn={!!lms.user}
                     onBack={() =>
                       navigateTo(
@@ -726,6 +885,11 @@ export default function App() {
                   defaultFacilitatorName={
                     lms.profile?.displayName || lms.user.displayName || ''
                   }
+                  selectedScope={eventScope}
+                  onChangeScope={(scope) => {
+                    setEventScope(scope);
+                    setEventsMenuExpanded(true);
+                  }}
                   onRequireAuth={() => openAuthModal('login')}
                   onRegisterEvent={lms.registerForEvent}
                   onMarkAttending={lms.markEventAttending}
@@ -767,31 +931,32 @@ export default function App() {
                 />
               )}
 
-              {activeView === 'subscription' && allowedViewIds.has('subscription') && (
-                <SubscriptionView
-                  subscription={lms.subscription}
-                  invoices={lms.invoices}
-                  userLoggedIn={!!lms.user}
-                  onRequireAuth={() => openAuthModal('login')}
-                  onCheckout={lms.checkoutSubscription}
-                  onOpenStudio={() => navigateTo('instructor_studio')}
-                />
-              )}
-
               {activeView === 'instructor_studio' &&
                 allowedViewIds.has('instructor_studio') && (
                   <InstructorStudioView
                     courses={lms.courses}
                     courseQuotas={lms.courseQuotas}
                     instructorEnrollments={lms.instructorEnrollments}
+                    materialsByCourse={lms.materialsByCourse}
+                    allQuizzesByCourse={lms.allQuizzesByCourse}
+                    assignments={lms.assignmentsByCourse}
+                    submissions={lms.assignmentSubmissions}
                     currentUserId={lms.user.uid}
                     effectiveRole={lms.effectiveRole}
                     isInstructor={lms.isInstructor}
                     subscription={lms.subscription}
-                    onGoSubscription={() => navigateTo('subscription')}
+                    onGoSubscription={() => navigateTo('instructor_studio')}
                     onOpenCourse={openCourse}
                     onUpdateCourseQuota={lms.updateCourseQuota}
+                    onUpdateCourse={lms.updateCourse}
+                    onDeleteCourse={lms.deleteCourse}
                     onAddCourseMaterial={lms.addCourseMaterial}
+                    onUpdateMaterial={lms.updateMaterial}
+                    onDeleteMaterial={lms.deleteMaterial}
+                    onAddQuizQuestion={lms.addQuizQuestion}
+                    onDeleteQuizQuestion={lms.deleteQuizQuestion}
+                    onGradeAssignment={lms.gradeAssignment}
+                    onGenerateAiQuiz={lms.generateAiQuiz}
                     onCreateCourse={lms.createInstructorCourse}
                   />
                 )}
@@ -806,16 +971,15 @@ export default function App() {
                 />
               )}
 
-              {activeView === 'api_console' && allowedViewIds.has('api_console') && (
-                <ApiConsoleView
-                  apiKeys={lms.apiKeys}
-                  syncLogs={lms.syncLogs}
-                  userLoggedIn={!!lms.user}
-                  onRequireAuth={() => openAuthModal('login')}
-                  onCreateKey={lms.createApiKey}
-                  onToggleKey={lms.toggleApiKey}
-                  onDeleteKey={lms.deleteApiKey}
-                  onRecordSyncLog={lms.recordSyncLog}
+              {activeView === 'lik_profile' && allowedViewIds.has('lik_profile') && (
+                <LikProfileView
+                  onOpenCendekiaCourses={() =>
+                    navigateTo(allowedViewIds.has('catalog') ? 'catalog' : navGroups[0]?.items[0]?.id || 'dashboard')
+                  }
+                  onPreviewPublicWeb={() => {
+                    setShowLikPublicHome(true);
+                    scrollWindowTop();
+                  }}
                 />
               )}
 
@@ -829,6 +993,9 @@ export default function App() {
                   enrollments={lms.studentEnrollments}
                   attempts={lms.studentAttempts}
                   certificates={lms.certificates}
+                  assignmentsByCourse={lms.assignmentsByCourse}
+                  submissions={lms.assignmentSubmissions}
+                  moduleQuizzesByCourse={lms.moduleQuizzesByCourse}
                   initialSelectedCourseId={profileHighlightCourseId}
                   onOpenAuth={() => openAuthModal('login')}
                   onSelectCourse={openCourse}
@@ -876,7 +1043,7 @@ export default function App() {
 
       {/* Toast Notification */}
       {lms.toastMessage && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg bg-slate-900 text-white px-4 py-3 text-xs font-medium shadow-lg flex items-center gap-3 print:hidden">
+        <div className="fixed top-20 right-4 z-50 max-w-sm rounded-lg bg-slate-900 text-white px-4 py-3 text-xs font-medium shadow-lg flex items-center gap-3 print:hidden">
           <span className="leading-relaxed">{lms.toastMessage}</span>
           <button
             type="button"

@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Calendar,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   ExternalLink,
-  MessageSquarePlus,
   Plus,
+  Sparkles,
   Star,
   Users,
   Video,
@@ -20,6 +19,16 @@ import {
 } from '../types/lms';
 import { formatShortIdDateTime, getEventTimingStatus } from '../utils/dateDeadlines';
 
+export type EventSidebarFilter = 'all' | 'this_week' | 'this_month' | 'mine' | 'attendance';
+
+export const EVENT_SIDEBAR_OPTIONS: { id: EventSidebarFilter; label: string }[] = [
+  { id: 'all', label: 'Semua Sesi' },
+  { id: 'this_week', label: 'Sesi Mingguan' },
+  { id: 'this_month', label: 'Event Bulanan' },
+  { id: 'mine', label: 'Jadwal Saya' },
+  { id: 'attendance', label: 'Riwayat Presensi' },
+];
+
 interface EventsAndMeetViewProps {
   events: EventItem[];
   registrations: EventRegistration[];
@@ -27,6 +36,8 @@ interface EventsAndMeetViewProps {
   userLoggedIn: boolean;
   canManageEvents: boolean;
   defaultFacilitatorName?: string;
+  selectedScope?: EventSidebarFilter;
+  onChangeScope?: (scope: EventSidebarFilter) => void;
   onRequireAuth: () => void;
   onRegisterEvent: (event: EventItem) => Promise<void>;
   onMarkAttending: (event: EventItem) => Promise<void>;
@@ -61,15 +72,23 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
   userLoggedIn,
   canManageEvents,
   defaultFacilitatorName = '',
+  selectedScope,
+  onChangeScope,
   onRequireAuth,
   onRegisterEvent,
   onMarkAttending,
   onSubmitFeedback,
   onCreateEvent,
-  onOpenCourse,
 }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'mine' | 'attendance'>('all');
+  const [internalScope, setInternalScope] = useState<EventSidebarFilter>('all');
+  const activeScope = selectedScope ?? internalScope;
+  const updateScope = (next: EventSidebarFilter) => {
+    if (onChangeScope) onChangeScope(next);
+    else setInternalScope(next);
+  };
+
   const [categoryFilter, setCategoryFilter] = useState<'Semua' | EventCategory>('Semua');
+  const [courseFilter, setCourseFilter] = useState<string>('all');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -97,18 +116,36 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
     return map;
   }, [registrations]);
 
+  const now = useMemo(() => new Date(), []);
+
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
       if (categoryFilter !== 'Semua' && ev.category !== categoryFilter) return false;
-      if (activeTab === 'mine') {
+      if (courseFilter !== 'all' && ev.courseId !== courseFilter) return false;
+
+      if (activeScope === 'this_week' || activeScope === 'this_month') {
+        const evDate = new Date(ev.scheduledAt);
+        if (Number.isNaN(evDate.getTime())) return false;
+        const diffDays = Math.abs((evDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        if (activeScope === 'this_week' && diffDays > 7) return false;
+        if (activeScope === 'this_month' && diffDays > 31 && evDate.getMonth() !== now.getMonth()) {
+          return false;
+        }
+      }
+
+      if (activeScope === 'mine') {
         return regByEventId.has(ev.id);
       }
+
       return true;
     });
-  }, [events, categoryFilter, activeTab, regByEventId]);
+  }, [events, categoryFilter, courseFilter, activeScope, regByEventId, now]);
 
   const attendingCount = registrations.filter((r) => r.status === 'attending').length;
   const feedbackCount = registrations.filter((r) => r.feedbackRating > 0).length;
+
+  const activeScopeMeta =
+    EVENT_SIDEBAR_OPTIONS.find((opt) => opt.id === activeScope) || EVENT_SIDEBAR_OPTIONS[0];
 
   const handleCopyLink = (ev: EventItem) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -130,8 +167,8 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
       description,
       category,
       courseId: chosenCourse ? chosenCourse.id : 'general',
-      courseTitle: chosenCourse ? chosenCourse.title : 'Program Umum CendekiaHub',
-      facilitatorName: facilitatorName || defaultFacilitatorName || 'Fasilitator CendekiaHub',
+      courseTitle: chosenCourse ? chosenCourse.title : 'Program Umum LIK Academy',
+      facilitatorName: facilitatorName || defaultFacilitatorName || 'Fasilitator LIK Academy',
       meetUrl,
       scheduledAt: new Date(scheduledLocal).toISOString(),
       durationMinutes,
@@ -169,13 +206,21 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Event & Sesi Google Meet</h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Jadwal live class (ILT), mentoring, webinar, dan konsultasi via Google Meet lengkap dengan catatan kehadiran serta umpan balik.
+    <div className="space-y-5 max-w-6xl mx-auto pb-8">
+      {/* Compact Ruangguru-Style Header Banner */}
+      <section className="rounded-3xl bg-gradient-to-r from-[#064E63] via-[#0B8391] to-[#14B8A6] p-5 sm:p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFE066] px-3 py-0.5 text-[11px] font-extrabold text-[#064E63]">
+            <Sparkles className="w-3 h-3" />
+            <span>Event &amp; Sesi Google Meet · {activeScopeMeta.label}</span>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+            {activeScopeMeta.label === 'Semua Sesi'
+              ? 'Jadwal Live Class & Mentoring Meet'
+              : activeScopeMeta.label}
+          </h1>
+          <p className="text-xs sm:text-sm text-cyan-50/90 max-w-xl">
+            Gunakan menu <strong>Event &amp; Sesi Meet</strong> di sidebar kiri untuk berpindah periode mingguan, bulanan, atau riwayat presensi.
           </p>
         </div>
 
@@ -183,25 +228,25 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
           <button
             type="button"
             onClick={() => setShowCreateForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#FF9F1C] px-5 py-2.5 text-xs font-extrabold text-white hover:brightness-105 transition-all shadow-sm whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
-            {showCreateForm ? 'Tutup Formulir' : 'Buat Event & Link Meet'}
+            {showCreateForm ? 'Tutup Formulir' : 'Buat Event Meet'}
           </button>
         )}
-      </div>
+      </section>
 
-      {/* Create Event + Google Meet Form (Dosen / Instruktur / Staf / Admin Master) */}
+      {/* Create Event + Google Meet Form */}
       {canManageEvents && showCreateForm && (
         <form
           onSubmit={(e) => void handleCreateSubmit(e)}
-          className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+          className="bg-white border border-teal-100 rounded-3xl p-6 space-y-5 shadow-xs"
         >
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-200">
-            <Video className="w-5 h-5 text-blue-600" />
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+            <Video className="w-5 h-5 text-[#0B8391]" />
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Terbitkan Event & Tautan Google Meet Baru
+              <h2 className="text-base font-bold text-slate-900">
+                Terbitkan Event &amp; Tautan Google Meet Baru
               </h2>
               <p className="text-xs text-slate-500">
                 Peserta dapat langsung bergabung ke ruang Google Meet dan status presensi tercatat otomatis.
@@ -211,7 +256,7 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Judul Event / Sesi
               </label>
               <input
@@ -222,19 +267,19 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Contoh: ILT-02 · Bedah Pitch Deck & Strategi Ekspor"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Kategori Sesi
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as EventCategory)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 >
                   {EVENT_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -244,7 +289,7 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Fasilitator / Pemateri
                 </label>
                 <input
@@ -254,7 +299,7 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                   value={facilitatorName}
                   onChange={(e) => setFacilitatorName(e.target.value)}
                   placeholder="Nama pengajar / mentor"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
             </div>
@@ -262,7 +307,7 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Tautan Google Meet (wajib https://)
               </label>
               <input
@@ -272,32 +317,32 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                 value={meetUrl}
                 onChange={(e) => setMeetUrl(e.target.value)}
                 placeholder="https://meet.google.com/abc-defg-hij"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Kursus / Program Terkait
               </label>
               <select
                 value={courseId}
                 onChange={(e) => setCourseId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               >
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.title}
                   </option>
                 ))}
-                <option value="general">Program Umum CendekiaHub</option>
+                <option value="general">Program Umum LIK Academy</option>
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Waktu Mulai Sesi
               </label>
               <input
@@ -305,11 +350,11 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                 required
                 value={scheduledLocal}
                 onChange={(e) => setScheduledLocal(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Durasi (Menit)
               </label>
               <input
@@ -319,11 +364,11 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                 max={480}
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value) || 60)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Kapasitas Peserta
               </label>
               <input
@@ -333,14 +378,14 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                 max={5000}
                 value={capacity}
                 onChange={(e) => setCapacity(Number(e.target.value) || 100)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
+                className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm tabular-nums"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Agenda & Deskripsi Sesi
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Agenda &amp; Deskripsi Sesi
             </label>
             <textarea
               required
@@ -349,8 +394,8 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ringkasan topik bahasan dan hal yang perlu dipersiapkan peserta sebelum masuk Google Meet..."
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              placeholder="Ringkasan topik bahasan dan hal yang perlu dipersiapkan peserta..."
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
             />
           </div>
 
@@ -358,69 +403,72 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={creating}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full bg-[#0B8391] px-5 py-2 text-xs font-bold text-white hover:brightness-105 disabled:opacity-50"
             >
               <Video className="w-3.5 h-3.5" />
-              {creating ? 'Menyimpan...' : 'Publikasikan Event & Meet'}
+              {creating ? 'Menyimpan...' : 'Publikasikan Event'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Segmented Main Tabs (inspired by Asah / Dicoding My Schedule & Attendances) */}
-      <div className="bg-white border border-slate-200 rounded-xl p-1.5 grid grid-cols-3 gap-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab('all')}
-          className={`rounded-lg py-2 px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-            activeTab === 'all'
-              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-              : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          Semua Event & Meet ({events.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('mine')}
-          className={`rounded-lg py-2 px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-            activeTab === 'mine'
-              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-              : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          Jadwal Saya ({registrations.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('attendance')}
-          className={`rounded-lg py-2 px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
-            activeTab === 'attendance'
-              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-              : 'text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          Presensi & Umpan Balik ({attendingCount})
-        </button>
-      </div>
+      {/* Slim Single-Row Filter Bar (Hanya 2 dropdown ringkas, tanpa bar tombol menumpuk) */}
+      {activeScope !== 'attendance' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-teal-100 rounded-2xl px-4 py-3 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={courseFilter}
+              onChange={(e) => setCourseFilter(e.target.value)}
+              aria-label="Filter berdasarkan kelas"
+              className="rounded-full border border-slate-200 bg-slate-50 hover:bg-white text-xs font-semibold text-slate-800 px-3.5 py-1.5 focus:outline-none focus:border-[#0FA3B1] max-w-[230px] truncate cursor-pointer"
+            >
+              <option value="all">Semua Mata Kuliah</option>
+              <option value="general">Program Umum LIK Academy</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
 
-      {/* Attendance & Feedback Ledger Tab */}
-      {activeTab === 'attendance' ? (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as 'Semua' | EventCategory)}
+              aria-label="Filter berdasarkan kategori sesi"
+              className="rounded-full border border-slate-200 bg-slate-50 hover:bg-white text-xs font-semibold text-slate-800 px-3.5 py-1.5 focus:outline-none focus:border-[#0FA3B1] cursor-pointer"
+            >
+              <option value="Semua">Semua Kategori</option>
+              {EVENT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <span className="text-xs font-semibold text-slate-500 tabular-nums">
+            Menampilkan <strong className="text-[#084C61]">{filteredEvents.length}</strong> sesi
+          </span>
+        </div>
+      )}
+
+      {/* Attendance & Feedback Ledger View */}
+      {activeScope === 'attendance' ? (
+        <section className="bg-white border border-teal-100 rounded-3xl overflow-hidden shadow-2xs">
+          <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Riwayat Presensi Sesi (Attendances)
+              <h2 className="text-base font-extrabold text-slate-900">
+                Riwayat Presensi Sesi Meet
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Status tercatat otomatis saat Anda mendaftar atau mengklik Gabung Google Meet.
+                Status tercatat otomatis saat Anda mengklik Gabung Google Meet.
               </p>
             </div>
             <div className="text-xs text-slate-600 tabular-nums">
@@ -432,11 +480,11 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
           {registrations.length === 0 ? (
             <div className="p-10 text-center space-y-2">
               <Users className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-medium text-slate-800">
+              <p className="text-sm font-bold text-slate-800">
                 Belum ada riwayat presensi event
               </p>
               <p className="text-xs text-slate-500">
-                Daftar sesi atau klik Gabung Google Meet di tab Semua Event untuk mencatat kehadiran Anda.
+                Gabung ke salah satu sesi Google Meet untuk mencatat kehadiran Anda secara otomatis.
               </p>
             </div>
           ) : (
@@ -449,9 +497,11 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                     className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-semibold text-slate-900">{reg.eventTitle}</p>
+                      <p className="text-sm font-bold text-slate-900">{reg.eventTitle}</p>
                       <p className="text-xs text-slate-500 tabular-nums">
-                        {ev ? `${ev.category} · ${formatShortIdDateTime(ev.scheduledAt)} · Fasilitator: ${ev.facilitatorName}` : `Diperbarui ${formatShortIdDateTime(reg.updatedAtIso)}`}
+                        {ev
+                          ? `${ev.category} · ${formatShortIdDateTime(ev.scheduledAt)} · Pemateri: ${ev.facilitatorName}`
+                          : `Diperbarui ${formatShortIdDateTime(reg.updatedAtIso)}`}
                       </p>
                       {reg.feedbackRating > 0 && (
                         <p className="text-xs text-slate-600 mt-1">
@@ -463,19 +513,19 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
 
                     <div className="flex items-center gap-2.5 shrink-0">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+                        className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap ${
                           reg.status === 'attending'
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : reg.status === 'absent'
                               ? 'bg-red-50 text-red-700 border-red-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                              : 'bg-cyan-50 text-[#0B7285] border-cyan-200'
                         }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {reg.status === 'attending'
-                          ? 'Attending'
+                          ? 'Hadir'
                           : reg.status === 'absent'
-                            ? 'Absent'
+                            ? 'Tidak Hadir'
                             : 'Terdaftar'}
                       </span>
 
@@ -483,12 +533,12 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setActiveTab('mine');
+                            updateScope('mine');
                             openFeedbackDrawer(ev);
                           }}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                          className="rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                         >
-                          {reg.feedbackRating > 0 ? 'Edit Feedback' : 'Beri Feedback'}
+                          {reg.feedbackRating > 0 ? 'Ubah Ulasan' : 'Beri Ulasan'}
                         </button>
                       )}
                     </div>
@@ -500,238 +550,209 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
         </section>
       ) : (
         <>
-          {/* Category Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2">
-            {(['Semua', ...EVENT_CATEGORIES] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium border transition-colors whitespace-nowrap ${
-                  categoryFilter === cat
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* Event Cards */}
+          {/* Clean Uncluttered Event Cards List */}
           {filteredEvents.length === 0 ? (
-            <div className="bg-white border border-dashed border-slate-200 rounded-xl p-10 text-center space-y-2">
-              <Video className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-medium text-slate-800">
-                {activeTab === 'mine'
-                  ? 'Anda belum mendaftar ke event atau sesi Google Meet apa pun'
-                  : 'Belum ada event pada kategori ini'}
+            <div className="bg-white border border-dashed border-teal-200 rounded-3xl p-12 text-center space-y-3">
+              <Video className="w-10 h-10 text-[#0FA3B1] mx-auto" />
+              <p className="text-sm font-bold text-slate-800">
+                {activeScope === 'mine'
+                  ? 'Anda belum mengikuti sesi mana pun'
+                  : 'Belum ada jadwal sesi untuk pilihan ini'}
               </p>
-              {activeTab === 'mine' && (
+              {activeScope !== 'all' && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('all')}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 mt-2"
+                  onClick={() => updateScope('all')}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0B8391] px-5 py-2 text-xs font-bold text-white hover:brightness-105 transition-all"
                 >
-                  Jelajahi Semua Event
+                  Lihat Semua Sesi
                 </button>
               )}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {filteredEvents.map((ev) => {
                 const reg = regByEventId.get(ev.id);
                 const timing = getEventTimingStatus(ev.scheduledAt, ev.durationMinutes);
                 const isFeedbackOpen = feedbackEventId === ev.id;
                 const isCopied = copiedId === ev.id;
 
+                const dateObj = new Date(ev.scheduledAt);
+                const isValidDate = !Number.isNaN(dateObj.getTime());
+                const dayStr = isValidDate ? dateObj.getDate() : '—';
+                const monthStr = isValidDate
+                  ? dateObj.toLocaleString('id-ID', { month: 'short' }).toUpperCase()
+                  : 'SESI';
+                const timeStr = isValidDate
+                  ? dateObj.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                  : '';
+
                 return (
                   <article
                     key={ev.id}
-                    className="bg-white border border-slate-200 rounded-xl p-6 space-y-5"
+                    className="bg-white border border-teal-100 hover:border-[#0FA3B1] rounded-3xl p-5 transition-all shadow-2xs hover:shadow-md space-y-3"
                   >
-                    {/* Card Header */}
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-xs text-slate-500">
-                          {ev.category} ·{' '}
-                          {onOpenCourse && courses.some((c) => c.id === ev.courseId) ? (
-                            <button
-                              type="button"
-                              onClick={() => onOpenCourse(ev.courseId)}
-                              className="text-blue-600 hover:underline font-medium"
-                            >
-                              {ev.courseTitle}
-                            </button>
-                          ) : (
-                            <span>{ev.courseTitle}</span>
-                          )}
-                        </p>
-                        <h2 className="text-lg font-bold text-slate-900">{ev.title}</h2>
+                    <div className="flex flex-col md:flex-row md:items-center gap-4">
+                      {/* Compact Calendar Pill */}
+                      <div className="flex md:flex-col items-center justify-center shrink-0 w-full md:w-20 rounded-2xl bg-cyan-50 border border-cyan-100 p-2.5 text-center gap-2 md:gap-0.5">
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0B8391]">
+                          {monthStr}
+                        </span>
+                        <span className="text-2xl font-black text-[#084C61] leading-none">
+                          {dayStr}
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-600 tabular-nums">
+                          {timeStr} WIB
+                        </span>
                       </div>
 
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
-                          timing === 'live'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : timing === 'upcoming'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-slate-100 text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        {timing === 'live'
-                          ? 'Sedang Berlangsung'
-                          : timing === 'upcoming'
-                            ? 'Sesi Akan Datang'
-                            : 'Sesi Selesai'}
-                      </span>
-                    </div>
-
-                    <p className="text-sm text-slate-600 leading-relaxed">{ev.description}</p>
-
-                    {/* Structured Info Grid (inspired by Asah My Schedule) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-4 border-y border-slate-100 text-xs">
-                      <div>
-                        <p className="text-slate-500 mb-1">Tanggal & Waktu</p>
-                        <p className="font-semibold text-slate-900 tabular-nums flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          {formatShortIdDateTime(ev.scheduledAt)}
-                        </p>
-                        <p className="text-slate-500 mt-0.5 tabular-nums">
-                          Durasi {ev.durationMinutes} menit
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-slate-500 mb-1">Fasilitator / Pemateri</p>
-                        <p className="font-semibold text-slate-900">{ev.facilitatorName}</p>
-                        <p className="text-slate-500 mt-0.5">Host: {ev.hostName}</p>
-                      </div>
-
-                      <div>
-                        <p className="text-slate-500 mb-1">Ruang Google Meet</p>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-slate-800 truncate max-w-[180px]">
-                            {ev.meetUrl.replace('https://', '')}
+                      {/* Middle Info */}
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-50 text-[#084C61]">
+                            {ev.category}
                           </span>
+
+                          {timing === 'live' ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-ping" />
+                              Sedang Live
+                            </span>
+                          ) : timing === 'upcoming' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800">
+                              <Clock className="w-3 h-3" />
+                              Akan Datang
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                              <Check className="w-3 h-3" />
+                              Selesai
+                            </span>
+                          )}
+
+                          {reg?.status === 'attending' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+                              ✓ Hadir
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+                          {ev.title}
+                        </h3>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                          <span>
+                            Pemateri: <strong className="text-slate-800">{ev.facilitatorName}</strong>
+                          </span>
+                          <span className="tabular-nums">{ev.durationMinutes} Menit</span>
                           <button
                             type="button"
                             onClick={() => handleCopyLink(ev)}
-                            className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-900 shrink-0"
-                            title="Salin link Google Meet"
+                            className="inline-flex items-center gap-1 font-mono text-[11px] text-[#0B8391] hover:underline"
+                            title="Klik untuk menyalin tautan Meet"
                           >
                             {isCopied ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <>
+                                <Check className="w-3 h-3 text-emerald-600" />
+                                <span className="text-emerald-700 font-sans font-semibold">Link Disalin</span>
+                              </>
                             ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>{ev.meetUrl.replace('https://', '')}</span>
+                              </>
                             )}
                           </button>
                         </div>
-                        <p className="text-slate-500 mt-0.5 tabular-nums">
-                          Kuota {ev.capacity} peserta
-                        </p>
                       </div>
 
-                      <div>
-                        <p className="text-slate-500 mb-1">Presensi & Feedback</p>
-                        <p
-                          className={`font-semibold ${
-                            reg?.status === 'attending'
-                              ? 'text-emerald-700'
-                              : reg?.status === 'registered'
-                                ? 'text-blue-700'
-                                : 'text-slate-600'
-                          }`}
-                        >
-                          {reg?.status === 'attending'
-                            ? 'Hadir (Attending)'
-                            : reg?.status === 'registered'
-                              ? 'Sudah Terdaftar'
-                              : 'Belum Terdaftar'}
-                        </p>
-                        <p className="text-slate-500 mt-0.5">
-                          {reg && reg.feedbackRating > 0
-                            ? `Feedback: ${reg.feedbackRating}/5`
-                            : 'Feedback: Belum dikirim'}
-                        </p>
-                      </div>
-                    </div>
+                      {/* Right Actions — Maksimal 2 tombol bersih & ringkas */}
+                      <div className="flex items-center gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                        {timing !== 'ended' && (
+                          <a
+                            href={ev.meetUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => {
+                              if (userLoggedIn) void onMarkAttending(ev);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] hover:brightness-105 text-white px-4 py-2 text-xs font-extrabold shadow-xs transition-all whitespace-nowrap"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>Gabung Meet</span>
+                            <ExternalLink className="w-3 h-3 opacity-80" />
+                          </a>
+                        )}
 
-                    {/* Action Footer */}
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <a
-                        href={ev.meetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => {
-                          if (userLoggedIn) {
-                            void onMarkAttending(ev);
-                          }
-                        }}
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition-colors whitespace-nowrap"
-                      >
-                        <Video className="w-3.5 h-3.5" />
-                        Gabung Google Meet
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-
-                      {!reg && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!userLoggedIn) {
-                              onRequireAuth();
-                              return;
+                        {!reg && timing !== 'ended' ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!userLoggedIn) {
+                                onRequireAuth();
+                                return;
+                              }
+                              void onRegisterEvent(ev);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-cyan-50 hover:bg-cyan-100 px-3.5 py-2 text-xs font-bold text-[#084C61] transition-colors whitespace-nowrap"
+                          >
+                            Daftar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isFeedbackOpen ? setFeedbackEventId(null) : openFeedbackDrawer(ev)
                             }
-                            void onRegisterEvent(ev);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
-                          Daftar Sesi
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          isFeedbackOpen ? setFeedbackEventId(null) : openFeedbackDrawer(ev)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-                      >
-                        <MessageSquarePlus className="w-3.5 h-3.5 text-slate-600" />
-                        {reg && reg.feedbackRating > 0 ? 'Perbarui Feedback' : 'Beri Feedback'}
-                      </button>
+                            className={`inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-bold transition-colors whitespace-nowrap ${
+                              reg && reg.feedbackRating > 0
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                                : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                reg && reg.feedbackRating > 0
+                                  ? 'fill-current text-amber-500'
+                                  : 'text-slate-400'
+                              }`}
+                            />
+                            <span>
+                              {reg && reg.feedbackRating > 0 ? `${reg.feedbackRating}★` : 'Ulasan'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Inline Feedback Drawer */}
                     {isFeedbackOpen && (
                       <form
                         onSubmit={(e) => void handleFeedbackSubmit(e, ev)}
-                        className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3"
+                        className="bg-[#F3FAFB] border border-teal-100 rounded-2xl p-4 space-y-3 mt-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-800">
-                            Penilaian Sesi & Umpan Balik Fasilitator
+                          <span className="text-xs font-bold text-slate-800">
+                            Ulasan untuk {ev.facilitatorName}
                           </span>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 bg-white px-2.5 py-1 rounded-full border border-slate-200">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <button
                                 key={star}
                                 type="button"
                                 onClick={() => setFeedbackRating(star)}
-                                className={`p-1 rounded transition-colors ${
+                                className={`p-0.5 rounded transition-colors ${
                                   star <= feedbackRating
                                     ? 'text-amber-500'
-                                    : 'text-slate-300 hover:text-slate-400'
+                                    : 'text-slate-200 hover:text-slate-400'
                                 }`}
                                 aria-label={`Beri ${star} bintang`}
                               >
                                 <Star className="w-4 h-4 fill-current" />
                               </button>
                             ))}
-                            <span className="text-xs font-mono text-slate-700 ml-1 tabular-nums">
+                            <span className="text-xs font-mono font-bold text-slate-800 ml-1.5 tabular-nums">
                               {feedbackRating}/5
                             </span>
                           </div>
@@ -742,24 +763,24 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                           maxLength={500}
                           value={feedbackComment}
                           onChange={(e) => setFeedbackComment(e.target.value)}
-                          placeholder="Bagikan kesan, hal yang paling bermanfaat, atau masukan untuk sesi berikutnya..."
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                          placeholder="Tuliskan ulasan Anda mengenai sesi mentoring/kelas ini..."
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#0FA3B1]"
                         />
 
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setFeedbackEventId(null)}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                            className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                           >
-                            Tutup
+                            Batal
                           </button>
                           <button
                             type="submit"
                             disabled={savingFeedback}
-                            className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                            className="rounded-full bg-[#0B8391] px-4 py-1.5 text-xs font-bold text-white hover:brightness-105 disabled:opacity-50"
                           >
-                            {savingFeedback ? 'Menyimpan...' : 'Kirim Feedback'}
+                            {savingFeedback ? 'Menyimpan...' : 'Simpan Ulasan'}
                           </button>
                         </div>
                       </form>
