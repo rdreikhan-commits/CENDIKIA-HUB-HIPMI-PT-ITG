@@ -37,6 +37,7 @@ import {
   Course,
   Enrollment,
   EventItem,
+  EventRegistration,
   Material,
   ModuleQuiz,
   Quiz,
@@ -75,10 +76,12 @@ interface CourseDetailViewProps {
   certificate?: CertificateRecord;
   attempts: QuizAttempt[];
   events?: EventItem[];
+  eventRegistrations?: EventRegistration[];
   assignments?: Assignment[];
   submissions?: AssignmentSubmission[];
   currentUserId?: string;
   userLoggedIn: boolean;
+  hideBackButton?: boolean;
   onBack: () => void;
   onRequireAuth: () => void;
   onEnroll: (course: Course) => Promise<void>;
@@ -139,10 +142,12 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
   certificate,
   attempts,
   events = [],
+  eventRegistrations = [],
   assignments = [],
   submissions = [],
   currentUserId,
   userLoggedIn,
+  hideBackButton = false,
   onBack,
   onRequireAuth,
   onEnroll,
@@ -529,7 +534,18 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
     () => events.filter((ev) => ev.courseId === course.id),
     [events, course.id]
   );
-  const nextCourseEvent = courseEvents[0];
+  const activeCourseEvents = useMemo(
+    () =>
+      courseEvents.filter(
+        (ev) => getEventTimingStatus(ev.scheduledAt, ev.durationMinutes) !== 'ended'
+      ),
+    [courseEvents]
+  );
+  const eventRegById = useMemo(() => {
+    const map = new Map<string, EventRegistration>();
+    for (const r of eventRegistrations) map.set(r.eventId, r);
+    return map;
+  }, [eventRegistrations]);
   const prevMaterial = activeMaterialIndex > 0 ? sortedMaterials[activeMaterialIndex - 1] : undefined;
   const nextMaterial = sortedMaterials[activeMaterialIndex + 1];
   const isActiveCompleted = Boolean(
@@ -719,13 +735,21 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Kembali ke Katalog
-        </button>
+        {!hideBackButton ? (
+          <button
+            onClick={onBack}
+            className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Kembali ke Menu Portal
+          </button>
+        ) : (
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+              {course.title}
+            </h1>
+          </div>
+        )}
 
         {!isEnrolled ? (
           quotaInfo.isFull ? (
@@ -815,58 +839,109 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
         </div>
       )}
 
-      {/* Related Live Event / Google Meet Session Banner (Only for Active / Upcoming sessions) */}
-      {nextCourseEvent && getEventTimingStatus(nextCourseEvent.scheduledAt, nextCourseEvent.durationMinutes) !== 'ended' && (
-        <div className="bg-gradient-to-r from-blue-50/70 to-emerald-50/50 border border-blue-200/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Video className="w-4 h-4" />
+      {/* Related Live Zoom / Google Meet Sessions Banner (Auto-enrolled with Course) */}
+      {activeCourseEvents.length > 0 && (
+        <div className="bg-gradient-to-r from-[#F3FAFB] to-emerald-50/50 border border-teal-200 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-[#0B8391] text-white flex items-center justify-center shrink-0">
+                <Video className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs font-extrabold text-[#064E63]">
+                  Jadwal Pertemuan Daring Kelas ({activeCourseEvents.length} Sesi Aktif)
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {isEnrolled
+                    ? 'Anda otomatis terdaftar wajib mengikuti sesi ini. Absensi tercatat otomatis saat klik Gabung.'
+                    : 'Daftar ke mata kuliah ini untuk otomatis terdaftar di seluruh sesi Zoom / Google Meet.'}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs text-blue-700 font-semibold">
-                Sesi Live Mendatang · {nextCourseEvent.category} · {nextCourseEvent.facilitatorName}
-              </p>
-              <p className="text-sm font-bold text-slate-900 truncate">
-                {nextCourseEvent.title}
-              </p>
-              <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                Jadwal: {formatShortIdDateTime(nextCourseEvent.scheduledAt)} ({nextCourseEvent.durationMinutes} mnt)
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
             {onNavigateEvents && (
               <button
                 type="button"
                 onClick={onNavigateEvents}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="rounded-full border border-teal-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#084C61] hover:bg-cyan-50 whitespace-nowrap"
               >
-                Semua Event
+                Lihat Semua Jadwal &amp; Absensi
               </button>
             )}
-            <a
-              href={nextCourseEvent.meetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => {
-                if (userLoggedIn && onMarkAttending) {
-                  void onMarkAttending(nextCourseEvent);
-                }
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors whitespace-nowrap shadow-xs"
-            >
-              <Video className="w-3.5 h-3.5" />
-              Gabung Google Meet
-              <ExternalLink className="w-3 h-3" />
-            </a>
+          </div>
+
+          <div className="space-y-2">
+            {activeCourseEvents.map((ev) => {
+              const evPlatform =
+                ev.platform || (ev.meetUrl.toLowerCase().includes('zoom.us') ? 'Zoom' : 'Google Meet');
+              const reg = eventRegById.get(ev.id);
+              const isPresent = reg?.status === 'attending';
+
+              return (
+                <div
+                  key={ev.id}
+                  className="bg-white border border-teal-100 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          evPlatform === 'Zoom'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-teal-100 text-[#064E63]'
+                        }`}
+                      >
+                        {evPlatform}
+                      </span>
+                      {isEnrolled && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isPresent
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-cyan-50 text-[#084C61]'
+                          }`}
+                        >
+                          {isPresent ? '✓ Hadir Otomatis' : 'Wajib Hadir · Terdaftar Otomatis'}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-slate-500">· {ev.facilitatorName}</span>
+                    </div>
+                    <p className="text-sm font-bold text-slate-900 truncate">{ev.title}</p>
+                    <p className="text-xs text-slate-600 tabular-nums">
+                      Jadwal: {formatShortIdDateTime(ev.scheduledAt)}
+                    </p>
+                  </div>
+
+                  <a
+                    href={ev.meetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (!userLoggedIn) {
+                        e.preventDefault();
+                        onRequireAuth();
+                        return;
+                      }
+                      if (onMarkAttending) {
+                        void onMarkAttending(ev);
+                      }
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] hover:brightness-105 px-4 py-2 text-xs font-extrabold text-white transition-all whitespace-nowrap shadow-xs shrink-0"
+                  >
+                    <Video className="w-3.5 h-3.5" />
+                    {isPresent ? `Masuk Lagi (${evPlatform})` : `Gabung ${evPlatform}`}
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
 
       {/* Two-zone study workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Curriculum Sidebar (Dicoding-inspired Daftar Modul / Catatan Belajar) */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7.5rem)] lg:overflow-y-auto bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+        {/* Curriculum Sidebar */}
+        <aside className="order-2 lg:order-1 lg:col-span-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7.5rem)] lg:overflow-y-auto bg-white border border-slate-200 rounded-xl p-4 space-y-3">
           {/* Active Course Mini Progress Card */}
           <div className="pb-3 border-b border-slate-200 space-y-2">
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -1053,11 +1128,13 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
 
                               <div className="min-w-0 flex-1">
                                 <p className="text-xs font-semibold leading-snug">{mat.title}</p>
-                                <p className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
-                                  {!unlocked
-                                    ? 'Terkunci · Selesaikan bagian sebelumnya'
-                                    : `${mat.fileType} · ${mat.durationMinutes} mnt${isDownloaded ? ' · Diunduh' : ''}`}
-                                </p>
+                                {(!unlocked || isDownloaded) && (
+                                  <p className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                                    {!unlocked
+                                      ? 'Terkunci · Selesaikan bagian sebelumnya'
+                                      : 'Diunduh'}
+                                  </p>
+                                )}
                                 {deadlineInfo && isSelected && (
                                   <p
                                     className={`text-[10px] mt-1 inline-flex items-center gap-1 tabular-nums ${
@@ -1202,7 +1279,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
                         ? 'Terkunci · Daftar kelas dahulu'
                         : !isQuizUnlocked
                           ? 'Terkunci · Selesaikan seluruh modul, tugas & kuis modul'
-                          : `${quiz.questions.length} soal analisis · ${quiz.durationMinutes} menit · KKM ≥${quiz.passingScore}`}
+                          : `${quiz.questions.length} soal analisis · KKM ≥${quiz.passingScore}`}
                     </p>
                   </div>
                 </button>
@@ -1212,7 +1289,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
         </aside>
 
         {/* Main Reading / Enrollment Quota Gate / Quiz Stage */}
-        <section className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-6 lg:p-8">
+        <section className="order-1 lg:order-2 lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 lg:p-8">
           {!isEnrolled ? (
             <div className="py-8 max-w-xl mx-auto text-center space-y-4">
               <div
@@ -1370,19 +1447,15 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
                         <span className="text-xs text-slate-500 font-semibold tabular-nums">
                           ({activeMaterialIndex + 1}/{sortedMaterials.length})
                         </span>
-                        <span className="text-slate-300">·</span>
-                        <span className="text-xs text-slate-500 font-medium">
-                          {activeMaterial.fileType} · {activeMaterial.fileSizeLabel || 'Materi Belajar'}
-                        </span>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           onClick={() => void handleDownload(activeMaterial)}
                           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-2xs whitespace-nowrap"
                         >
                           <Download className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Unduh ({activeMaterial.fileType})</span>
+                          <span>Unduh Materi</span>
                         </button>
                         <button
                           type="button"
@@ -1483,14 +1556,12 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold text-[#084C61] uppercase tracking-wider">
-                            Lampiran File Materi ({activeMaterial.fileType})
+                            Lampiran Materi
                           </p>
                           <p className="text-sm font-bold text-slate-900 truncate">
                             {activeMaterial.attachmentName || activeMaterial.fileName}
                           </p>
-                          <p className="text-[11px] text-slate-500">
-                            {activeMaterial.attachmentSizeLabel || activeMaterial.fileSizeLabel} · Siap diunduh
-                          </p>
+                          <p className="text-[11px] text-slate-500">Siap diunduh</p>
                         </div>
                       </div>
                       <button
@@ -2074,17 +2145,11 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
                       <p className="text-sm text-slate-600 mt-1">{quiz.description}</p>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4 py-4 border-y border-slate-200">
+                    <div className="grid grid-cols-2 gap-4 py-4 border-y border-slate-200">
                       <div>
                         <p className="text-xs text-slate-500">Jumlah Soal</p>
                         <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
                           {quiz.questions.length} Butir
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-slate-500">Batas Waktu</p>
-                        <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
-                          {quiz.durationMinutes} Menit
                         </p>
                       </div>
                       <div>

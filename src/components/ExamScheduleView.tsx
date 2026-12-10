@@ -317,17 +317,11 @@ export const ExamScheduleView: React.FC<ExamScheduleViewProps> = ({
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
                     {exam.title}
                   </h3>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 pt-0.5">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-[#0FA3B1]" />
-                      {exam.durationMinutes} menit
-                    </span>
-                  </div>
                 </div>
               </div>
 
               {/* Card Footer: Countdown & Action */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200/60 tabular-nums">
                   ⏳ {formatCountdown(exam.scheduledAt)}
                 </span>

@@ -1,7 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookPlus,
   CheckCircle2,
+  ClipboardCheck,
   Download,
   ExternalLink,
   Eye,
@@ -31,6 +32,9 @@ import {
   Course,
   CourseQuota,
   Enrollment,
+  EventAttendanceStatus,
+  EventItem,
+  EventRegistration,
   Material,
   MaterialFileType,
   NormalizedRole,
@@ -40,6 +44,22 @@ import {
 } from '../types/lms';
 import { STARTER_INSTRUCTOR_IDS } from '../data/starterData';
 import { RichWordEditor, ensureHtmlContent } from './RichWordEditor';
+import { SessionAttendancePanel } from './SessionAttendancePanel';
+
+export type StudioTabId =
+  | 'courses_quota'
+  | 'material_builder'
+  | 'quiz_builder'
+  | 'grading'
+  | 'attendance';
+
+export const STUDIO_SIDEBAR_OPTIONS: { id: StudioTabId; label: string }[] = [
+  { id: 'courses_quota', label: 'Kelola Kelas' },
+  { id: 'material_builder', label: 'Bikin & Upload Materi' },
+  { id: 'quiz_builder', label: 'Bikin & Kelola Soal' },
+  { id: 'grading', label: 'Penilaian Tugas' },
+  { id: 'attendance', label: 'Absensi Meet & Zoom' },
+];
 
 interface InstructorStudioViewProps {
   courses: Course[];
@@ -49,10 +69,14 @@ interface InstructorStudioViewProps {
   allQuizzesByCourse?: Record<string, Quiz>;
   assignments?: Record<string, Assignment[]>;
   submissions?: AssignmentSubmission[];
+  events?: EventItem[];
+  hostRegistrations?: EventRegistration[];
   currentUserId?: string;
   effectiveRole: NormalizedRole;
   isInstructor: boolean;
   subscription: UserSubscription | null;
+  selectedTab?: StudioTabId;
+  onChangeTab?: (tab: StudioTabId) => void;
   onGoSubscription: () => void;
   onOpenCourse: (courseId: string) => void;
   onUpdateCourseQuota: (course: Course, nextMaxQuota: number) => Promise<boolean>;
@@ -116,6 +140,13 @@ interface InstructorStudioViewProps {
     feedback: string,
     status?: 'reviewed' | 'needs_revision'
   ) => Promise<boolean>;
+  onUpdateAttendanceStatus?: (params: {
+    event: EventItem;
+    userId: string;
+    userName: string;
+    status: EventAttendanceStatus;
+  }) => Promise<boolean>;
+  onSyncSessionAttendance?: (event: EventItem) => Promise<boolean>;
   onGenerateAiQuiz?: (params: {
     materialTitle: string;
     materialContent: string;
@@ -173,9 +204,13 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
   materialsByCourse = {},
   allQuizzesByCourse = {},
   submissions = [],
+  events = [],
+  hostRegistrations = [],
   currentUserId,
   effectiveRole,
   isInstructor,
+  selectedTab,
+  onChangeTab,
   onOpenCourse,
   onUpdateCourseQuota,
   onUpdateCourse,
@@ -186,12 +221,17 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
   onAddQuizQuestion,
   onDeleteQuizQuestion,
   onGradeAssignment,
+  onUpdateAttendanceStatus,
+  onSyncSessionAttendance,
   onGenerateAiQuiz,
   onCreateCourse,
 }) => {
-  const [studioTab, setStudioTab] = useState<
-    'courses_quota' | 'material_builder' | 'quiz_builder' | 'grading'
-  >('courses_quota');
+  const [internalStudioTab, setInternalStudioTab] = useState<StudioTabId>('courses_quota');
+  const studioTab = selectedTab ?? internalStudioTab;
+  const setStudioTab = (next: StudioTabId) => {
+    if (onChangeTab) onChangeTab(next);
+    else setInternalStudioTab(next);
+  };
 
   const isInstitutional =
     effectiveRole === 'dosen' ||
@@ -676,6 +716,16 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
   const nextModuleNumber =
     (existingModules[existingModules.length - 1]?.chapterNumber ?? 0) + 1;
 
+  const activeStudioSectionLabel =
+    STUDIO_SIDEBAR_OPTIONS.find((opt) => opt.id === studioTab)?.label || 'Kelola Kelas';
+
+  useEffect(() => {
+    if (studioTab === 'material_builder' && activeCourse && !editingMatId && !matChapterTitle) {
+      resetMaterialForm(activeCourse);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studioTab, activeCourse?.id]);
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Hero Banner Studio Pengajar */}
@@ -687,14 +737,15 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
               <span>
                 {effectiveRole === 'dosen'
                   ? 'Ruang Kerja Pengajar Institusional'
-                  : 'Studio Mentor & Pengajar'}
+                  : 'Studio Mentor & Pengajar'}{' '}
+                · {activeStudioSectionLabel}
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Studio Materi, Soal &amp; Kelas Digital
+              {activeStudioSectionLabel}
             </h1>
             <p className="text-xs sm:text-sm text-cyan-50/95 leading-relaxed">
-              Buat dan edit materi dengan editor bergaya Word, unggah slide PPT/PPTX atau PDF, serta susun bank soal kuis dengan mudah dalam satu tempat.
+              Pilih menu di sebelah kiri untuk berpindah antara kelola kelas, editor materi Word/PPT, bank soal kuis, penilaian tugas, dan absensi Meet/Zoom.
             </p>
           </div>
 
@@ -722,66 +773,6 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* 4 Clear & Friendly Navigation Tabs */}
-      <div className="flex items-center gap-2 p-1.5 bg-white border border-teal-100 rounded-full overflow-x-auto shadow-2xs w-fit max-w-full">
-        <button
-          type="button"
-          onClick={() => setStudioTab('courses_quota')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition-all whitespace-nowrap ${
-            studioTab === 'courses_quota'
-              ? 'bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#084C61]'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Kelola Kelas ({manageableCourses.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (!editingMatId && !matChapterTitle) {
-              resetMaterialForm(activeCourse);
-            }
-            setStudioTab('material_builder');
-          }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition-all whitespace-nowrap ${
-            studioTab === 'material_builder'
-              ? 'bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#084C61]'
-          }`}
-        >
-          <FilePlus2 className="w-3.5 h-3.5" />
-          <span>Bikin &amp; Upload Materi</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStudioTab('quiz_builder')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition-all whitespace-nowrap ${
-            studioTab === 'quiz_builder'
-              ? 'bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#084C61]'
-          }`}
-        >
-          <HelpCircle className="w-3.5 h-3.5" />
-          <span>Bikin &amp; Kelola Soal</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setStudioTab('grading')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-extrabold transition-all whitespace-nowrap ${
-            studioTab === 'grading'
-              ? 'bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] text-white shadow-xs'
-              : 'text-slate-600 hover:text-[#084C61]'
-          }`}
-        >
-          <FileSpreadsheet className="w-3.5 h-3.5" />
-          <span>Penilaian Tugas ({submissions.length})</span>
-        </button>
-      </div>
 
       {/* TAB 1: KELOLA KELAS & KUOTA */}
       {studioTab === 'courses_quota' && (
@@ -1170,7 +1161,7 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
 
               {/* Metadata Inputs */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                <div className="md:col-span-7">
+                <div className="md:col-span-8">
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     Judul Materi / Pertemuan
                   </label>
@@ -1185,9 +1176,9 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium focus:border-[#0FA3B1] focus:outline-none"
                   />
                 </div>
-                <div className="md:col-span-3">
+                <div className="md:col-span-4">
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Jenis File Utama
+                    Format Sumber Materi
                   </label>
                   <select
                     value={matFileType}
@@ -1199,21 +1190,8 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
                     <option value="DOCX">Dokumen Word (.DOCX)</option>
                     <option value="Worksheet">Excel / Lembar Kerja</option>
                     <option value="Slide">Ringkasan Slide</option>
-                    <option value="Markdown">Artikel / Catatan</option>
+                    <option value="Markdown">Teks / Catatan Word</option>
                   </select>
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Durasi (mnt)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={600}
-                    value={matDuration}
-                    onChange={(e) => setMatDuration(Number(e.target.value) || 25)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-mono tabular-nums"
-                  />
                 </div>
               </div>
 
@@ -1433,23 +1411,22 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
                             }`}
                           >
                             <p className="font-bold text-slate-900 leading-snug">
-                              #{mat.orderIndex}. {mat.title}
+                              {mat.title}
                             </p>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded-md bg-cyan-100 text-[#084C61] px-1.5 py-0.5 text-[10px] font-bold">
-                                {mat.fileType}
-                              </span>
-                              {mat.attachmentName && (
-                                <span className="rounded-md bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-bold truncate max-w-[140px]">
-                                  📎 {mat.attachmentName}
-                                </span>
-                              )}
-                              {mat.videoUrl && (
-                                <span className="rounded-md bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-bold">
-                                  Video
-                                </span>
-                              )}
-                            </div>
+                            {(mat.attachmentName || mat.videoUrl) && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {mat.attachmentName && (
+                                  <span className="rounded-md bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] font-bold truncate max-w-[180px]">
+                                    📎 {mat.attachmentName}
+                                  </span>
+                                )}
+                                {mat.videoUrl && (
+                                  <span className="rounded-md bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px] font-bold">
+                                    Video
+                                  </span>
+                                )}
+                              </div>
+                            )}
 
                             <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
                               {onUpdateMaterial && (
@@ -1844,6 +1821,23 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
             </div>
           )}
         </section>
+      )}
+
+      {/* TAB 5: ABSENSI MEET & ZOOM TERINTEGRASI */}
+      {studioTab === 'attendance' && (
+        <SessionAttendancePanel
+          events={events.filter(
+            (ev) =>
+              effectiveRole === 'admin_master' ||
+              manageableCourses.some((c) => c.id === ev.courseId) ||
+              ev.hostId === currentUserId
+          )}
+          courses={manageableCourses}
+          registrations={hostRegistrations}
+          enrollments={instructorEnrollments}
+          onUpdateAttendanceStatus={onUpdateAttendanceStatus}
+          onSyncSessionAttendance={onSyncSessionAttendance}
+        />
       )}
 
       {/* Modal: Buat Kelas Baru (Ringkas & Cepat) */}

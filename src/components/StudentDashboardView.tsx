@@ -742,10 +742,10 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    Jadwal Pertemuan Google Meet
+                    Jadwal Pertemuan Zoom &amp; Google Meet
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Sesi mentoring bisnis HIPMI, live class, dan bimbingan interaktif.
+                    Sesi mata kuliah Anda otomatis terjadwal wajib. Klik Gabung untuk masuk sekaligus absensi otomatis.
                   </p>
                 </div>
               </div>
@@ -777,6 +777,13 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
               <div className="grid grid-cols-1 gap-3">
                 {events.map((ev) => {
                   const reg = regByEventId.get(ev.id);
+                  const isCourseEnrolled = enrollments.some(
+                    (enr) =>
+                      enr.courseId === ev.courseId &&
+                      (enr.status === 'in_progress' || enr.status === 'completed')
+                  );
+                  const evPlatform =
+                    ev.platform || (ev.meetUrl.toLowerCase().includes('zoom.us') ? 'Zoom' : 'Google Meet');
                   const eventStartMs = new Date(ev.scheduledAt).getTime();
                   const durationMs = (ev.durationMinutes || 60) * 60000;
                   const eventEndMs = eventStartMs + durationMs;
@@ -790,8 +797,17 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                       className="border border-teal-100 rounded-2xl p-4 hover:border-[#0FA3B1] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F3FAFB]/50"
                     >
                       <div className="space-y-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-bold text-[#084C61] px-2.5 py-0.5 rounded-full bg-cyan-100 text-[10px]">
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span
+                            className={`font-extrabold px-2.5 py-0.5 rounded-full text-[10px] ${
+                              evPlatform === 'Zoom'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-cyan-100 text-[#084C61]'
+                            }`}
+                          >
+                            {evPlatform}
+                          </span>
+                          <span className="font-bold text-slate-600 px-2 py-0.5 rounded-full bg-slate-100 text-[10px]">
                             {ev.category}
                           </span>
                           {isLive && (
@@ -799,11 +815,20 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                               ● Live
                             </span>
                           )}
+                          {reg?.status === 'attending' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              ✓ Hadir Otomatis
+                            </span>
+                          ) : isCourseEnrolled ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 text-[#084C61] border border-cyan-200">
+                              Wajib Hadir
+                            </span>
+                          ) : null}
                           <span className="text-slate-500">· {ev.facilitatorName}</span>
                         </div>
                         <h3 className="font-extrabold text-slate-900 text-sm">{ev.title}</h3>
                         <p className="text-xs font-mono text-[#0B8391] font-semibold">
-                          📅 {formatShortIdDateTime(ev.scheduledAt)} ({ev.durationMinutes} mnt)
+                          📅 {formatShortIdDateTime(ev.scheduledAt)}
                         </p>
                       </div>
 
@@ -813,15 +838,20 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                             href={ev.meetUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={() => {
-                              if (userLoggedIn && onMarkAttending) {
+                            onClick={(e) => {
+                              if (!userLoggedIn) {
+                                e.preventDefault();
+                                onOpenAuth();
+                                return;
+                              }
+                              if (onMarkAttending) {
                                 void onMarkAttending(ev);
                               }
                             }}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#0B8391] to-[#0FA3B1] hover:brightness-105 text-white font-extrabold text-xs transition-all shadow-xs"
                           >
                             <Video className="w-3.5 h-3.5" />
-                            Gabung Meet
+                            {reg?.status === 'attending' ? `Masuk (${evPlatform})` : `Gabung ${evPlatform}`}
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ) : (
@@ -922,7 +952,7 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                         🕒 {new Date(exam.scheduledAt).toLocaleString('id-ID', {
                           dateStyle: 'medium',
                           timeStyle: 'short',
-                        })} · {exam.durationMinutes} menit
+                        })}
                       </p>
                     </div>
                   </div>

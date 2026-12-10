@@ -48,6 +48,7 @@ import {
   ApiKeyRecord,
   Assignment,
   AssignmentSubmission,
+  AttendanceSource,
   CertificateRecord,
   CertificateVerificationRecord,
   Course,
@@ -63,6 +64,7 @@ import {
   ForumThread,
   Material,
   MaterialFileType,
+  MeetingPlatform,
   ModuleQuizResult,
   NormalizedRole,
   NotificationItem,
@@ -144,9 +146,13 @@ export function useLmsData() {
       userId: 'mock_mahasiswa_fauzan',
       userName: 'Fauzan Adhitia',
       eventId: 'evt-past-orientation',
+      courseId: 'course-bisnis-hipmi',
       hostId: 'starter-instructor-hipmi',
       eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
       status: 'attending',
+      attendanceSource: 'auto_meet_join',
+      joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
       feedbackRating: 5,
       feedbackComment: 'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
       registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
@@ -481,9 +487,13 @@ export function useLmsData() {
               userId: 'mock_mahasiswa_fauzan',
               userName: 'Fauzan Adhitia',
               eventId: 'evt-past-orientation',
+              courseId: 'course-bisnis-hipmi',
               hostId: 'starter-instructor-hipmi',
               eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
               status: 'attending',
+              attendanceSource: 'auto_meet_join',
+              joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+              syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
               feedbackRating: 5,
               feedbackComment:
                 'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
@@ -496,21 +506,87 @@ export function useLmsData() {
         }
         const mockRole = normalizeRole(mockProfile?.role);
         if (mockRole === 'dosen' || mockRole === 'instruktur' || mockRole === 'admin_master') {
-          const demoEnr: Enrollment = {
-            id: 'demo_enr_fauzan_bisnis',
-            userId: 'mock_mahasiswa_fauzan',
-            userName: 'Fauzan Adhitia',
-            courseId: 'course-bisnis-hipmi',
-            instructorId: 'starter-instructor-hipmi',
-            completedMaterialIds: ['hipmi-1-1', 'hipmi-1-2', 'hipmi-1-3', 'hipmi-1-4'],
-            downloadedMaterialIds: ['hipmi-1-1'],
-            bestQuizScore: 88,
-            progressPercent: 45,
-            status: 'in_progress',
-            enrolledAtIso: nowIso,
-            updatedAtIso: nowIso,
-          };
-          setStarterEnrollments([demoEnr]);
+          const demoEnrollments: Enrollment[] = [
+            {
+              id: 'demo_enr_fauzan_bisnis',
+              userId: 'mock_mahasiswa_fauzan',
+              userName: 'Fauzan Adhitia',
+              courseId: 'course-bisnis-hipmi',
+              instructorId: 'starter-instructor-hipmi',
+              completedMaterialIds: ['hipmi-1-1', 'hipmi-1-2', 'hipmi-1-3', 'hipmi-1-4'],
+              downloadedMaterialIds: ['hipmi-1-1'],
+              bestQuizScore: 88,
+              progressPercent: 45,
+              status: 'in_progress',
+              enrolledAtIso: nowIso,
+              updatedAtIso: nowIso,
+            },
+            {
+              id: 'demo_enr_alya_bisnis',
+              userId: 'demo_mhs_alya',
+              userName: 'Alya Putri',
+              courseId: 'course-bisnis-hipmi',
+              instructorId: 'starter-instructor-hipmi',
+              completedMaterialIds: ['hipmi-1-1', 'hipmi-1-2'],
+              downloadedMaterialIds: [],
+              bestQuizScore: 82,
+              progressPercent: 25,
+              status: 'in_progress',
+              enrolledAtIso: nowIso,
+              updatedAtIso: nowIso,
+            },
+            {
+              id: 'demo_enr_bima_web',
+              userId: 'demo_mhs_bima',
+              userName: 'Bima Pratama',
+              courseId: 'course-web-modern',
+              instructorId: 'starter-instructor-1',
+              completedMaterialIds: ['web-1-1'],
+              downloadedMaterialIds: [],
+              bestQuizScore: 76,
+              progressPercent: 20,
+              status: 'in_progress',
+              enrolledAtIso: nowIso,
+              updatedAtIso: nowIso,
+            },
+          ];
+          setStarterEnrollments(demoEnrollments);
+          setHostEventRegs([
+            {
+              id: 'mock_mahasiswa_fauzan_evt-past-orientation',
+              userId: 'mock_mahasiswa_fauzan',
+              userName: 'Fauzan Adhitia',
+              eventId: 'evt-past-orientation',
+              courseId: 'course-bisnis-hipmi',
+              hostId: 'starter-instructor-hipmi',
+              eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
+              status: 'attending',
+              attendanceSource: 'auto_meet_join',
+              joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+              syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+              feedbackRating: 5,
+              feedbackComment: 'Sangat menginspirasi!',
+              registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+              updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+            },
+            {
+              id: 'demo_mhs_alya_evt-past-orientation',
+              userId: 'demo_mhs_alya',
+              userName: 'Alya Putri',
+              eventId: 'evt-past-orientation',
+              courseId: 'course-bisnis-hipmi',
+              hostId: 'starter-instructor-hipmi',
+              eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
+              status: 'attending',
+              attendanceSource: 'auto_meet_join',
+              joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+              syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+              feedbackRating: 0,
+              feedbackComment: '',
+              registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+              updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+            },
+          ]);
           setStarterAttempts([
             {
               id: 'demo_att_fauzan_1',
@@ -529,12 +605,14 @@ export function useLmsData() {
               createdAtIso: nowIso,
             },
           ]);
+        } else {
+          setHostEventRegs([]);
         }
       } else {
         setUserEventRegs([]);
         setForumThreads([]);
+        setHostEventRegs([]);
       }
-      setHostEventRegs([]);
       setAdminEventRegs([]);
       setNotifications([]);
       setSubscription(null);
@@ -766,7 +844,9 @@ export function useLmsData() {
         if (uid === 'mock_mahasiswa_fauzan') {
           map.set(defaultReg.eventId, defaultReg);
         }
-        for (const it of items) map.set(it.eventId, it);
+        for (const it of items) {
+          map.set(it.eventId, it);
+        }
         setUserEventRegs(Array.from(map.values()));
       },
       (error) => handleFirestoreError(error, OperationType.LIST, 'eventRegistrations')
@@ -783,9 +863,13 @@ export function useLmsData() {
               userId: raw.userId,
               userName: raw.userName,
               eventId: raw.eventId,
+              courseId: raw.courseId || undefined,
               hostId: raw.hostId,
               eventTitle: raw.eventTitle,
               status: (raw.status || 'registered') as EventAttendanceStatus,
+              attendanceSource: raw.attendanceSource as AttendanceSource | undefined,
+              joinedAtIso: raw.joinedAtIso || undefined,
+              syncedAtIso: raw.syncedAtIso || undefined,
               feedbackRating: raw.feedbackRating || 0,
               feedbackComment: raw.feedbackComment || '',
               registeredAtIso: toIsoString(raw.registeredAt),
@@ -1011,21 +1095,80 @@ export function useLmsData() {
     return Array.from(map.values()).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   }, [customExams]);
 
+  const detectMeetingPlatform = (url: string, explicit?: MeetingPlatform): MeetingPlatform => {
+    if (explicit) return explicit;
+    return url.toLowerCase().includes('zoom.us') ? 'Zoom' : 'Google Meet';
+  };
+
   const events = useMemo(() => {
     const base = getInitialEvents();
     const map = new Map<string, EventItem>();
-    for (const ev of base) map.set(ev.id, ev);
-    for (const ev of customEvents) map.set(ev.id, ev);
+    for (const ev of base) {
+      map.set(ev.id, {
+        ...ev,
+        platform: detectMeetingPlatform(ev.meetUrl, ev.platform),
+        isMandatory: ev.isMandatory ?? ev.courseId !== 'general',
+      });
+    }
+    for (const ev of customEvents) {
+      map.set(ev.id, {
+        ...ev,
+        platform: detectMeetingPlatform(ev.meetUrl, ev.platform),
+        isMandatory: ev.isMandatory ?? ev.courseId !== 'general',
+      });
+    }
     return Array.from(map.values()).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
   }, [customEvents]);
 
-  const allHostEventRegistrations = useMemo(() => {
+  // Automatically register enrolled students into all Zoom / Google Meet sessions for their enrolled courses
+  const effectiveUserEventRegs = useMemo(() => {
+    const activeActor = user || mockUser;
     const map = new Map<string, EventRegistration>();
-    for (const r of userEventRegs) map.set(r.id, r);
-    for (const r of hostEventRegs) map.set(r.id, r);
-    for (const r of adminEventRegs) map.set(r.id, r);
+    for (const r of userEventRegs) {
+      map.set(r.eventId, r);
+    }
+    if (!activeActor) return Array.from(map.values());
+
+    const activeEnrollments = studentEnrollments.filter(
+      (e) => e.status === 'in_progress' || e.status === 'completed'
+    );
+    const enrollmentByCourseId = new Map<string, Enrollment>();
+    for (const enr of activeEnrollments) {
+      enrollmentByCourseId.set(enr.courseId, enr);
+    }
+
+    for (const ev of events) {
+      const enr = enrollmentByCourseId.get(ev.courseId);
+      if (!enr) continue;
+      if (!map.has(ev.id)) {
+        const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(ev.hostId)
+          ? ev.hostId
+          : 'starter-host';
+        map.set(ev.id, {
+          id: `${activeActor.uid}_${ev.id}`,
+          userId: activeActor.uid,
+          userName: (profile?.displayName || activeActor.displayName || enr.userName || 'Mahasiswa').slice(0, 100),
+          eventId: ev.id,
+          courseId: ev.courseId,
+          hostId: cleanHostId,
+          eventTitle: ev.title,
+          status: 'registered',
+          attendanceSource: 'auto_course_enroll',
+          feedbackRating: 0,
+          feedbackComment: '',
+          registeredAtIso: enr.enrolledAtIso,
+          updatedAtIso: enr.updatedAtIso,
+        });
+      } else {
+        const existing = map.get(ev.id)!;
+        if (!existing.courseId) {
+          map.set(ev.id, { ...existing, courseId: ev.courseId });
+        }
+      }
+    }
+
     return Array.from(map.values());
-  }, [userEventRegs, hostEventRegs, adminEventRegs]);
+  }, [user, mockUser, profile, userEventRegs, studentEnrollments, events]);
 
   const instructorEnrollments = useMemo(() => {
     const map = new Map<string, Enrollment>();
@@ -1045,6 +1188,46 @@ export function useLmsData() {
     for (const e of allAdminEnrollments) map.set(e.id, e);
     return Array.from(map.values());
   }, [studentEnrollments, instructorEnrollments, allAdminEnrollments]);
+
+  // Unified host attendance view: merges persisted attendance records + auto-enrolled students from course enrollments
+  const allHostEventRegistrations = useMemo(() => {
+    const map = new Map<string, EventRegistration>();
+    for (const r of effectiveUserEventRegs) map.set(`${r.userId}_${r.eventId}`, r);
+    for (const r of hostEventRegs) map.set(`${r.userId}_${r.eventId}`, r);
+    for (const r of adminEventRegs) map.set(`${r.userId}_${r.eventId}`, r);
+
+    const activeEnrollments = allInstructorEnrollments.filter(
+      (e) => e.status === 'in_progress' || e.status === 'completed'
+    );
+    for (const ev of events) {
+      if (!ev.courseId || ev.courseId === 'general') continue;
+      const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(ev.hostId)
+        ? ev.hostId
+        : 'starter-host';
+      for (const enr of activeEnrollments) {
+        if (enr.courseId !== ev.courseId) continue;
+        const compositeKey = `${enr.userId}_${ev.id}`;
+        if (!map.has(compositeKey)) {
+          map.set(compositeKey, {
+            id: compositeKey,
+            userId: enr.userId,
+            userName: enr.userName,
+            eventId: ev.id,
+            courseId: ev.courseId,
+            hostId: cleanHostId,
+            eventTitle: ev.title,
+            status: 'registered',
+            attendanceSource: 'auto_course_enroll',
+            feedbackRating: 0,
+            feedbackComment: '',
+            registeredAtIso: enr.enrolledAtIso,
+            updatedAtIso: enr.updatedAtIso,
+          });
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [effectiveUserEventRegs, hostEventRegs, adminEventRegs, allInstructorEnrollments, events]);
 
   const allInstructorAttempts = useMemo(() => {
     const map = new Map<string, QuizAttempt>();
@@ -1167,6 +1350,9 @@ export function useLmsData() {
 
   // Institutional starter-course ACC queue & quiz analytics listener for Dosen accounts
   useEffect(() => {
+    if (mockUser && !user) {
+      return;
+    }
     if (!authReady || !user || actualRole !== 'dosen') {
       setStarterEnrollments([]);
       setStarterAttempts([]);
@@ -1367,6 +1553,77 @@ export function useLmsData() {
     [courseQuotas]
   );
 
+  const autoEnrollCourseEvents = useCallback(
+    async (course: Course, actorUid: string, actorName: string, persistFirestore: boolean): Promise<number> => {
+      const courseEvents = events.filter((ev) => ev.courseId === course.id);
+      if (courseEvents.length === 0) return 0;
+      const nowIso = new Date().toISOString();
+
+      setUserEventRegs((prev) => {
+        const next = [...prev];
+        for (const ev of courseEvents) {
+          if (next.some((r) => r.eventId === ev.id)) continue;
+          const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(ev.hostId)
+            ? ev.hostId
+            : 'starter-host';
+          next.unshift({
+            id: `${actorUid}_${ev.id}`,
+            userId: actorUid,
+            userName: actorName,
+            eventId: ev.id,
+            courseId: course.id,
+            hostId: cleanHostId,
+            eventTitle: ev.title.slice(0, 140),
+            status: 'registered',
+            attendanceSource: 'auto_course_enroll',
+            syncedAtIso: nowIso,
+            feedbackRating: 0,
+            feedbackComment: '',
+            registeredAtIso: nowIso,
+            updatedAtIso: nowIso,
+          });
+        }
+        return next;
+      });
+
+      if (persistFirestore) {
+        await Promise.all(
+          courseEvents.map(async (ev) => {
+            const regId = `${actorUid}_${ev.id}`;
+            const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(ev.hostId)
+              ? ev.hostId
+              : 'starter-host';
+            try {
+              await setDoc(
+                doc(db, 'eventRegistrations', regId),
+                {
+                  userId: actorUid,
+                  userName: actorName,
+                  eventId: ev.id,
+                  courseId: course.id,
+                  hostId: cleanHostId,
+                  eventTitle: ev.title.slice(0, 140),
+                  status: 'registered',
+                  attendanceSource: 'auto_course_enroll',
+                  syncedAtIso: nowIso,
+                  feedbackRating: 0,
+                  feedbackComment: '',
+                  registeredAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+              );
+            } catch {
+              // Ignore offline / permission fallback
+            }
+          })
+        );
+      }
+      return courseEvents.length;
+    },
+    [events]
+  );
+
   // Actions
   const enrollCourse = useCallback(
     async (course: Course) => {
@@ -1419,7 +1676,17 @@ export function useLmsData() {
             },
           };
         });
-        showToast(`Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`);
+        const enrolledSessions = await autoEnrollCourseEvents(
+          course,
+          mockUser.uid,
+          profile?.displayName || mockUser.displayName || 'Mahasiswa',
+          false
+        );
+        showToast(
+          enrolledSessions > 0
+            ? `Berhasil mendaftar ke "${course.title}"! ${enrolledSessions} sesi Zoom/Google Meet kelas otomatis terjadwal wajib.`
+            : `Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`
+        );
         return;
       }
 
@@ -1508,8 +1775,16 @@ export function useLmsData() {
           return [optimisticEnr, ...prev];
         });
 
+        const enrolledSessions = await autoEnrollCourseEvents(
+          course,
+          activeUser.uid,
+          (profile?.displayName || activeUser.displayName || 'Siswa').slice(0, 100),
+          true
+        );
         showToast(
-          `Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`
+          enrolledSessions > 0
+            ? `Berhasil mendaftar ke "${course.title}"! ${enrolledSessions} sesi Zoom/Google Meet kelas otomatis terjadwal wajib.`
+            : `Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`
         );
       } catch (error) {
         if (error instanceof Error && error.message.startsWith('QUOTA_FULL:')) {
@@ -1542,10 +1817,20 @@ export function useLmsData() {
           };
           return [fallbackEnr, ...prev];
         });
-        showToast(`Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`);
+        const enrolledSessions = await autoEnrollCourseEvents(
+          course,
+          activeUser.uid,
+          (profile?.displayName || activeUser.displayName || 'Siswa').slice(0, 100),
+          false
+        );
+        showToast(
+          enrolledSessions > 0
+            ? `Berhasil mendaftar ke "${course.title}"! ${enrolledSessions} sesi Zoom/Google Meet kelas otomatis terjadwal wajib.`
+            : `Berhasil mendaftar ke "${course.title}"! Anda dapat langsung mulai belajar dari Modul 1.`
+        );
       }
     },
-    [user, mockUser, profile, studentEnrollments, showToast]
+    [user, mockUser, profile, studentEnrollments, autoEnrollCourseEvents, showToast]
   );
 
   const updateCourseQuota = useCallback(
@@ -3154,6 +3439,7 @@ export function useLmsData() {
       title: string;
       description: string;
       category: EventCategory;
+      platform?: MeetingPlatform;
       courseId: string;
       courseTitle: string;
       facilitatorName: string;
@@ -3166,9 +3452,10 @@ export function useLmsData() {
       if (!activeActor) return false;
       const cleanUrl = input.meetUrl.trim();
       if (!/^https:\/\/.+/.test(cleanUrl)) {
-        showToast('Tautan Google Meet harus diawali dengan https:// (mis. https://meet.google.com/...).');
+        showToast('Tautan Zoom / Google Meet harus diawali dengan https:// (mis. https://meet.google.com/... atau https://zoom.us/j/...).');
         return false;
       }
+      const platform = detectMeetingPlatform(cleanUrl, input.platform);
       const eventId = `evt-${Date.now()}`;
       const hostName = (profile?.displayName || activeActor.displayName || 'Pengajar').slice(0, 100);
       if (!user && mockUser) {
@@ -3177,6 +3464,8 @@ export function useLmsData() {
           title: input.title.trim().slice(0, 140),
           description: input.description.trim().slice(0, 1000),
           category: input.category,
+          platform,
+          isMandatory: (input.courseId || 'general') !== 'general',
           courseId: (input.courseId || 'general').slice(0, 128),
           courseTitle: (input.courseTitle || 'Program Umum LIK Academy').slice(0, 140),
           hostId: activeActor.uid,
@@ -3188,7 +3477,7 @@ export function useLmsData() {
           capacity: Math.max(1, Math.min(5000, input.capacity)),
         };
         setCustomEvents((prev) => [newEv, ...prev]);
-        showToast(`Event & Link Google Meet "${input.title}" berhasil dibuat.`);
+        showToast(`Sesi ${platform} "${input.title}" berhasil dibuat (peserta mata kuliah otomatis terdaftar).`);
         return true;
       }
       try {
@@ -3196,6 +3485,8 @@ export function useLmsData() {
           title: input.title.trim().slice(0, 140),
           description: input.description.trim().slice(0, 1000),
           category: input.category,
+          platform,
+          isMandatory: (input.courseId || 'general') !== 'general',
           courseId: (input.courseId || 'general').slice(0, 128),
           courseTitle: (input.courseTitle || 'Program Umum LIK Academy').slice(0, 140),
           hostId: activeActor.uid,
@@ -3208,7 +3499,7 @@ export function useLmsData() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        showToast(`Event & Link Google Meet "${input.title}" berhasil dipublikasikan.`);
+        showToast(`Sesi ${platform} "${input.title}" berhasil dipublikasikan.`);
         return true;
       } catch {
         // Fallback for local mock accounts
@@ -3217,6 +3508,8 @@ export function useLmsData() {
           title: input.title.trim().slice(0, 140),
           description: input.description.trim().slice(0, 1000),
           category: input.category,
+          platform,
+          isMandatory: (input.courseId || 'general') !== 'general',
           courseId: (input.courseId || 'general').slice(0, 128),
           courseTitle: (input.courseTitle || 'Program Umum LIK Academy').slice(0, 140),
           hostId: activeActor.uid,
@@ -3228,67 +3521,11 @@ export function useLmsData() {
           capacity: Math.max(1, Math.min(5000, input.capacity)),
         };
         setCustomEvents((prev) => [newEv, ...prev]);
-        showToast(`Event "${input.title}" berhasil dibuat.`);
+        showToast(`Sesi ${platform} "${input.title}" berhasil dibuat.`);
         return true;
       }
     },
     [user, mockUser, profile, showToast]
-  );
-
-  const registerForEvent = useCallback(
-    async (event: EventItem) => {
-      const activeActor = user || mockUser;
-      if (!activeActor) return;
-      const regId = `${activeActor.uid}_${event.id}`;
-      const existing = userEventRegs.find((r) => r.eventId === event.id);
-      if (existing) return;
-
-      const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
-        ? event.hostId
-        : 'starter-host';
-      const userName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
-
-      if (!user && mockUser) {
-        const nowIso = new Date().toISOString();
-        setUserEventRegs((prev) => [
-          {
-            id: regId,
-            userId: activeActor.uid,
-            userName,
-            eventId: event.id,
-            hostId: cleanHostId,
-            eventTitle: event.title.slice(0, 140),
-            status: 'registered',
-            feedbackRating: 0,
-            feedbackComment: '',
-            registeredAtIso: nowIso,
-            updatedAtIso: nowIso,
-          },
-          ...prev,
-        ]);
-        showToast(`Anda terdaftar di sesi "${event.title}".`);
-        return;
-      }
-
-      try {
-        await setDoc(doc(db, 'eventRegistrations', regId), {
-          userId: activeActor.uid,
-          userName,
-          eventId: event.id,
-          hostId: cleanHostId,
-          eventTitle: event.title.slice(0, 140),
-          status: 'registered',
-          feedbackRating: 0,
-          feedbackComment: '',
-          registeredAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-        showToast(`Anda terdaftar di sesi "${event.title}".`);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `eventRegistrations/${regId}`);
-      }
-    },
-    [user, mockUser, profile, userEventRegs, showToast]
   );
 
   const markEventAttending = useCallback(
@@ -3296,75 +3533,272 @@ export function useLmsData() {
       const activeActor = user || mockUser;
       if (!activeActor) return;
       const regId = `${activeActor.uid}_${event.id}`;
-      const existing = userEventRegs.find((r) => r.eventId === event.id);
+      const existing = effectiveUserEventRegs.find((r) => r.eventId === event.id);
       const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
         ? event.hostId
         : 'starter-host';
       const userName = (profile?.displayName || activeActor.displayName || 'Pembelajar').slice(0, 100);
+      const platform = detectMeetingPlatform(event.meetUrl, event.platform);
+      const attendanceSource: AttendanceSource =
+        platform === 'Zoom' ? 'auto_zoom_join' : 'auto_meet_join';
+      const nowIso = new Date().toISOString();
+
+      const updatedRecord: EventRegistration = {
+        id: regId,
+        userId: activeActor.uid,
+        userName,
+        eventId: event.id,
+        courseId: event.courseId,
+        hostId: cleanHostId,
+        eventTitle: event.title.slice(0, 140),
+        status: 'attending',
+        attendanceSource,
+        joinedAtIso: existing?.joinedAtIso || nowIso,
+        syncedAtIso: nowIso,
+        feedbackRating: existing?.feedbackRating || 0,
+        feedbackComment: existing?.feedbackComment || '',
+        registeredAtIso: existing?.registeredAtIso || nowIso,
+        updatedAtIso: nowIso,
+      };
+
+      const applyLocalAttendance = () => {
+        setUserEventRegs((prev) => [updatedRecord, ...prev.filter((r) => r.eventId !== event.id)]);
+        setHostEventRegs((prev) => [
+          updatedRecord,
+          ...prev.filter((r) => !(r.eventId === event.id && r.userId === activeActor.uid)),
+        ]);
+      };
+
       if (!user && mockUser) {
-        const fallbackReg: EventRegistration = {
-          id: regId,
-          userId: activeActor.uid,
-          userName,
-          eventId: event.id,
-          hostId: cleanHostId,
-          eventTitle: event.title.slice(0, 140),
-          status: 'attending',
-          feedbackRating: existing?.feedbackRating || 0,
-          feedbackComment: existing?.feedbackComment || '',
-          registeredAtIso: existing?.registeredAtIso || new Date().toISOString(),
-          updatedAtIso: new Date().toISOString(),
-        };
-        setUserEventRegs((prev) => [fallbackReg, ...prev.filter((r) => r.eventId !== event.id)]);
-        showToast(`Kehadiran tercatat (Attending) · Membuka Google Meet untuk "${event.title}".`);
+        applyLocalAttendance();
+        showToast(`Absensi otomatis tercatat (Hadir via ${platform}) · Membuka "${event.title}".`);
         return;
       }
       try {
-        if (existing) {
-          if (existing.status !== 'attending') {
-            await updateDoc(doc(db, 'eventRegistrations', regId), {
-              status: 'attending',
-              updatedAt: serverTimestamp(),
-            });
-          }
-        } else {
-          await setDoc(doc(db, 'eventRegistrations', regId), {
+        await setDoc(
+          doc(db, 'eventRegistrations', regId),
+          {
             userId: activeActor.uid,
             userName,
             eventId: event.id,
+            courseId: event.courseId,
             hostId: cleanHostId,
             eventTitle: event.title.slice(0, 140),
             status: 'attending',
-            feedbackRating: 0,
-            feedbackComment: '',
-            registeredAt: serverTimestamp(),
+            attendanceSource,
+            joinedAtIso: existing?.joinedAtIso || nowIso,
+            syncedAtIso: nowIso,
+            feedbackRating: existing?.feedbackRating || 0,
+            feedbackComment: existing?.feedbackComment || '',
+            registeredAt: existing ? undefined : serverTimestamp(),
             updatedAt: serverTimestamp(),
-          });
-        }
-        showToast(`Kehadiran tercatat (Attending) · Membuka Google Meet untuk "${event.title}".`);
+          },
+          { merge: true }
+        );
+        applyLocalAttendance();
+        showToast(`Absensi otomatis tercatat (Hadir via ${platform}) · Membuka "${event.title}".`);
       } catch {
-        // Fallback for local mock accounts
-        const fallbackReg: EventRegistration = {
-          id: regId,
-          userId: activeActor.uid,
-          userName,
-          eventId: event.id,
-          hostId: cleanHostId,
-          eventTitle: event.title.slice(0, 140),
-          status: 'attending',
-          feedbackRating: existing?.feedbackRating || 0,
-          feedbackComment: existing?.feedbackComment || '',
-          registeredAtIso: new Date().toISOString(),
-          updatedAtIso: new Date().toISOString(),
-        };
-        setUserEventRegs((prev) => {
-          const filtered = prev.filter((r) => r.eventId !== event.id);
-          return [fallbackReg, ...filtered];
-        });
-        showToast(`Kehadiran tercatat (Attending) · Membuka Google Meet untuk "${event.title}".`);
+        applyLocalAttendance();
+        showToast(`Absensi otomatis tercatat (Hadir via ${platform}) · Membuka "${event.title}".`);
       }
     },
-    [user, mockUser, profile, userEventRegs, showToast]
+    [user, mockUser, profile, effectiveUserEventRegs, showToast]
+  );
+
+  const updateEventAttendanceStatus = useCallback(
+    async (params: {
+      event: EventItem;
+      userId: string;
+      userName: string;
+      status: EventAttendanceStatus;
+    }): Promise<boolean> => {
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      const canManage =
+        isAdminMaster || actualRole === 'dosen' || actualRole === 'instruktur';
+      if (!canManage) {
+        showToast('Hanya Dosen atau Instruktur yang dapat mengubah status absensi.');
+        return false;
+      }
+
+      const { event, userId, userName, status } = params;
+      const regId = `${userId}_${event.id}`;
+      const existing = allHostEventRegistrations.find(
+        (r) => r.eventId === event.id && r.userId === userId
+      );
+      const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
+        ? event.hostId
+        : 'starter-host';
+      const nowIso = new Date().toISOString();
+
+      const nextReg: EventRegistration = {
+        id: existing?.id || regId,
+        userId,
+        userName: userName.slice(0, 100),
+        eventId: event.id,
+        courseId: event.courseId,
+        hostId: cleanHostId,
+        eventTitle: event.title.slice(0, 140),
+        status,
+        attendanceSource: 'manual_instructor',
+        joinedAtIso:
+          status === 'attending' ? existing?.joinedAtIso || nowIso : existing?.joinedAtIso,
+        syncedAtIso: nowIso,
+        feedbackRating: existing?.feedbackRating || 0,
+        feedbackComment: existing?.feedbackComment || '',
+        registeredAtIso: existing?.registeredAtIso || nowIso,
+        updatedAtIso: nowIso,
+      };
+
+      const applyLocal = () => {
+        setHostEventRegs((prev) => [
+          nextReg,
+          ...prev.filter((r) => !(r.eventId === event.id && r.userId === userId)),
+        ]);
+        if (activeActor.uid === userId) {
+          setUserEventRegs((prev) => [nextReg, ...prev.filter((r) => r.eventId !== event.id)]);
+        }
+      };
+
+      if (!user && mockUser) {
+        applyLocal();
+        const label =
+          status === 'attending'
+            ? 'Hadir'
+            : status === 'absent'
+              ? 'Tidak Hadir'
+              : 'Terdaftar (Wajib)';
+        showToast(`Status absensi ${userName} diperbarui menjadi ${label}.`);
+        return true;
+      }
+
+      try {
+        await setDoc(
+          doc(db, 'eventRegistrations', regId),
+          {
+            userId,
+            userName: userName.slice(0, 100),
+            eventId: event.id,
+            courseId: event.courseId,
+            hostId: cleanHostId,
+            eventTitle: event.title.slice(0, 140),
+            status,
+            attendanceSource: 'manual_instructor',
+            joinedAtIso: nextReg.joinedAtIso || null,
+            syncedAtIso: nowIso,
+            feedbackRating: nextReg.feedbackRating,
+            feedbackComment: nextReg.feedbackComment,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        applyLocal();
+        showToast(`Status absensi ${userName} berhasil diperbarui.`);
+        return true;
+      } catch {
+        applyLocal();
+        showToast(`Status absensi ${userName} diperbarui.`);
+        return true;
+      }
+    },
+    [user, mockUser, isAdminMaster, actualRole, allHostEventRegistrations, showToast]
+  );
+
+  const syncSessionAttendance = useCallback(
+    async (event: EventItem): Promise<boolean> => {
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      const canManage =
+        isAdminMaster || actualRole === 'dosen' || actualRole === 'instruktur';
+      if (!canManage) {
+        showToast('Hanya Dosen atau Instruktur yang dapat menyinkronkan absensi sesi.');
+        return false;
+      }
+      const nowIso = new Date().toISOString();
+      const enrolledInCourse = allInstructorEnrollments.filter(
+        (e) =>
+          e.courseId === event.courseId &&
+          (e.status === 'in_progress' || e.status === 'completed')
+      );
+      const existingRows = allHostEventRegistrations.filter((r) => r.eventId === event.id);
+      const cleanHostId = VALIDATION_LIMITS.ID_REGEX.test(event.hostId)
+        ? event.hostId
+        : 'starter-host';
+      const mergedMap = new Map<string, EventRegistration>();
+
+      for (const r of existingRows) {
+        mergedMap.set(r.userId, {
+          ...r,
+          courseId: r.courseId || event.courseId,
+          syncedAtIso: nowIso,
+          updatedAtIso: nowIso,
+        });
+      }
+      for (const enr of enrolledInCourse) {
+        if (!mergedMap.has(enr.userId)) {
+          mergedMap.set(enr.userId, {
+            id: `${enr.userId}_${event.id}`,
+            userId: enr.userId,
+            userName: enr.userName,
+            eventId: event.id,
+            courseId: event.courseId,
+            hostId: cleanHostId,
+            eventTitle: event.title.slice(0, 140),
+            status: 'registered',
+            attendanceSource: 'instructor_sync',
+            syncedAtIso: nowIso,
+            feedbackRating: 0,
+            feedbackComment: '',
+            registeredAtIso: enr.enrolledAtIso,
+            updatedAtIso: nowIso,
+          });
+        }
+      }
+
+      const syncedList = Array.from(mergedMap.values());
+      setHostEventRegs((prev) => [
+        ...syncedList,
+        ...prev.filter((r) => r.eventId !== event.id),
+      ]);
+
+      if (user) {
+        await Promise.all(
+          syncedList.map((row) =>
+            setDoc(
+              doc(db, 'eventRegistrations', `${row.userId}_${event.id}`),
+              {
+                userId: row.userId,
+                userName: row.userName,
+                eventId: event.id,
+                courseId: event.courseId,
+                hostId: cleanHostId,
+                eventTitle: event.title.slice(0, 140),
+                status: row.status,
+                attendanceSource: row.attendanceSource || 'instructor_sync',
+                syncedAtIso: nowIso,
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            ).catch(() => undefined)
+          )
+        );
+      }
+
+      const presentCount = syncedList.filter((r) => r.status === 'attending').length;
+      showToast(
+        `Sinkronisasi absensi ${detectMeetingPlatform(event.meetUrl, event.platform)} selesai: ${presentCount}/${syncedList.length} mahasiswa tercatat hadir.`
+      );
+      return true;
+    },
+    [
+      user,
+      mockUser,
+      isAdminMaster,
+      actualRole,
+      allInstructorEnrollments,
+      allHostEventRegistrations,
+      showToast,
+    ]
   );
 
   const submitEventFeedback = useCallback(
@@ -4233,7 +4667,7 @@ export function useLmsData() {
     allInstructorAttempts,
     examSchedules,
     events,
-    eventRegistrations: userEventRegs,
+    eventRegistrations: effectiveUserEventRegs,
     allHostEventRegistrations,
     notifications,
     forumThreads,
@@ -4269,8 +4703,9 @@ export function useLmsData() {
     addCourseMaterial,
     createExamSchedule,
     createEventSession,
-    registerForEvent,
     markEventAttending,
+    updateEventAttendanceStatus,
+    syncSessionAttendance,
     submitEventFeedback,
     triggerExamReminder,
     markNotificationRead,

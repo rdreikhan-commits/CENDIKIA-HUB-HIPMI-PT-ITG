@@ -406,11 +406,15 @@ export type EventCategory =
   | 'Konsultasi'
   | 'Workshop';
 
+export type MeetingPlatform = 'Google Meet' | 'Zoom';
+
 export interface EventItem {
   id: string;
   title: string;
   description: string;
   category: EventCategory;
+  platform?: MeetingPlatform;
+  isMandatory?: boolean;
   courseId: string;
   courseTitle: string;
   hostId: string;
@@ -425,14 +429,25 @@ export interface EventItem {
 
 export type EventAttendanceStatus = 'registered' | 'attending' | 'absent';
 
+export type AttendanceSource =
+  | 'auto_meet_join'
+  | 'auto_zoom_join'
+  | 'auto_course_enroll'
+  | 'instructor_sync'
+  | 'manual_instructor';
+
 export interface EventRegistration {
   id: string;
   userId: string;
   userName: string;
   eventId: string;
+  courseId?: string;
   hostId: string;
   eventTitle: string;
   status: EventAttendanceStatus;
+  attendanceSource?: AttendanceSource;
+  joinedAtIso?: string;
+  syncedAtIso?: string;
   feedbackRating: number;
   feedbackComment: string;
   registeredAtIso: string;
