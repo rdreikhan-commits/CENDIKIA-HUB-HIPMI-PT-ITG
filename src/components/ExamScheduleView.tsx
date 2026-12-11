@@ -122,11 +122,8 @@ export const ExamScheduleView: React.FC<ExamScheduleViewProps> = ({
             <span>Agenda Evaluasi &amp; Ujian Terjadwal</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-            Jadwal Ujian &amp; Pengingat Push
+            Jadwal Ujian
           </h1>
-          <p className="text-xs sm:text-sm text-cyan-50/90 max-w-xl">
-            Aktifkan pengingat browser agar Anda siap sebelum jadwal evaluasi dan Ujian Komprehensif dimulai.
-          </p>
         </div>
 
         {isInstructor && (

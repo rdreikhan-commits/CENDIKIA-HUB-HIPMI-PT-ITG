@@ -744,9 +744,6 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               {activeStudioSectionLabel}
             </h1>
-            <p className="text-xs sm:text-sm text-cyan-50/95 leading-relaxed">
-              Pilih menu di sebelah kiri untuk berpindah antara kelola kelas, editor materi Word/PPT, bank soal kuis, penilaian tugas, dan absensi Meet/Zoom.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -782,14 +779,9 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
               <div className="w-10 h-10 rounded-2xl bg-cyan-50 text-[#0B8391] flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5" />
               </div>
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Daftar Kelas yang Anda Kelola
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Klik tombol <strong>Bikin Materi</strong> atau <strong>Bikin Soal</strong> pada kelas mana saja untuk langsung menyusun modul dan evaluasi.
-                </p>
-              </div>
+              <h2 className="text-base font-extrabold text-slate-900">
+                Daftar Kelas
+              </h2>
             </div>
             <button
               type="button"
@@ -1061,31 +1053,17 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
               className="lg:col-span-8 bg-white border border-teal-100 rounded-3xl p-5 sm:p-6 space-y-5 shadow-2xs"
             >
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900">
-                    {editingMatId ? 'Edit Materi Terpilih' : 'Buat & Unggah Materi Baru'}
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Pilih masuk ke Modul 1, Modul 2, atau buat modul baru, lalu unggah PPT/PDF/Word atau ketik langsung.
-                  </p>
-                </div>
-                <span className="rounded-full bg-[#FFE066] px-3 py-1 text-[11px] font-extrabold text-[#064E63]">
-                  Mode Fleksibel
-                </span>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  {editingMatId ? 'Edit Materi' : 'Tambah Materi Baru'}
+                </h2>
               </div>
 
-              {/* Pemisah & Penempatan Bab / Modul (Modul 1, Modul 2, dst.) */}
+              {/* Pemilih Modul */}
               <div className="rounded-2xl border border-teal-200 bg-cyan-50/40 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-extrabold text-[#084C61]">
-                      Penempatan Bab / Modul (Pisahkan Modul 1, Modul 2, dst.)
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Pilih modul yang sudah ada untuk menambah sub-materi ke dalamnya, atau klik{' '}
-                      <strong>+ Buat Modul {nextModuleNumber}</strong> untuk membuka bab baru.
-                    </p>
-                  </div>
+                  <p className="text-xs font-extrabold text-[#084C61]">
+                    Pilih Modul
+                  </p>
                   <button
                     type="button"
                     onClick={() => startNewModuleDraft(nextModuleNumber)}
@@ -1144,7 +1122,7 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
                       htmlFor="mat-chapter-title"
                       className="block text-[11px] font-bold text-slate-700 mb-1"
                     >
-                      Nama / Judul Modul (Ditampilkan di Sidebar Siswa)
+                      Nama Modul
                     </label>
                     <input
                       id="mat-chapter-title"
@@ -1226,18 +1204,13 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
               {/* Flexible File Upload Box (PPT, PPTX, PDF, DOCX, XLSX, CSV) */}
               <div className="rounded-2xl border-2 border-dashed border-teal-200 bg-[#F3FAFB] p-4 sm:p-5 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0B8391] to-[#0FA3B1] text-white flex items-center justify-center shrink-0">
                       <Presentation className="w-5 h-5" />
                     </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-[#084C61]">
-                        Upload Berkas Presentasi / Dokumen (PPT, PPTX, PDF, Word, Excel)
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Siswa dapat mengunduh file presentasi atau dokumen ini langsung dari halaman materi.
-                      </p>
-                    </div>
+                    <p className="text-xs font-extrabold text-[#084C61]">
+                      Upload File Materi (PPT, PDF, Word, Excel)
+                    </p>
                   </div>
 
                   <div>
@@ -1513,11 +1486,8 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
             >
               <div className="pb-3 border-b border-slate-100">
                 <h2 className="text-base font-extrabold text-slate-900">
-                  Tambah Pertanyaan Baru
+                  Tambah Soal
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Tulis soal, isi 4 pilihan jawaban, lalu klik tombol <strong>&ldquo;Benar&rdquo;</strong> tepat di opsi kunci jawaban.
-                </p>
               </div>
 
               <div>
@@ -1536,7 +1506,7 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
 
               <div className="space-y-2.5">
                 <label className="block text-xs font-bold text-slate-700">
-                  Pilihan Jawaban (Klik &ldquo;✓ Kunci&rdquo; pada jawaban yang benar)
+                  Pilihan Jawaban
                 </label>
                 {[
                   { idx: 0, label: 'A', val: newOptA, set: setNewOptA },
@@ -1583,7 +1553,7 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Pembahasan Singkat (Ditampilkan ke siswa setelah menjawab)
+                  Pembahasan Singkat
                 </label>
                 <input
                   type="text"
@@ -1680,15 +1650,10 @@ export const InstructorStudioView: React.FC<InstructorStudioViewProps> = ({
       {studioTab === 'grading' && (
         <section className="bg-white border border-teal-100 rounded-3xl p-6 space-y-6 shadow-2xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                <FileSpreadsheet className="w-5 h-5 text-[#0B8391]" />
-                Penilaian Tugas &amp; Proyek Praktik Mahasiswa
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Tinjau kiriman tautan tugas, pitch deck, atau repositori koding, berikan nilai 0–100 dan umpan balik.
-              </p>
-            </div>
+            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-[#0B8391]" />
+              Penilaian Tugas
+            </h2>
             <button
               type="button"
               onClick={exportGradebookCsv}

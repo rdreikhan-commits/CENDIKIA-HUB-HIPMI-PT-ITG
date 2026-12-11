@@ -71,11 +71,8 @@ export const CourseCatalogView: React.FC<CourseCatalogViewProps> = ({
               Katalog Kelas LIK Academy · By HIPMI PT ITG
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Mau Belajar Kompetensi Apa Hari Ini?
+              Katalog Kelas &amp; Modul
             </h1>
-            <p className="text-xs sm:text-sm text-cyan-50/95">
-              Pilih program modul berjenjang lengkap dengan tugas praktik, kuis evaluasi per bab, ujian akhir, dan sertifikat PDF ber-QR.
-            </p>
           </div>
 
           <div className="relative w-full lg:w-96 shrink-0">

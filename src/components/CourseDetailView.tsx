@@ -847,16 +847,9 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
               <div className="w-8 h-8 rounded-xl bg-[#0B8391] text-white flex items-center justify-center shrink-0">
                 <Video className="w-4 h-4" />
               </div>
-              <div>
-                <p className="text-xs font-extrabold text-[#064E63]">
-                  Jadwal Pertemuan Daring Kelas ({activeCourseEvents.length} Sesi Aktif)
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {isEnrolled
-                    ? 'Anda otomatis terdaftar wajib mengikuti sesi ini. Absensi tercatat otomatis saat klik Gabung.'
-                    : 'Daftar ke mata kuliah ini untuk otomatis terdaftar di seluruh sesi Zoom / Google Meet.'}
-                </p>
-              </div>
+              <p className="text-xs sm:text-sm font-extrabold text-[#064E63]">
+                Jadwal Pertemuan Zoom / Google Meet ({activeCourseEvents.length} Sesi)
+              </p>
             </div>
             {onNavigateEvents && (
               <button
@@ -900,7 +893,7 @@ export const CourseDetailView: React.FC<CourseDetailViewProps> = ({
                               : 'bg-cyan-50 text-[#084C61]'
                           }`}
                         >
-                          {isPresent ? '✓ Hadir Otomatis' : 'Wajib Hadir · Terdaftar Otomatis'}
+                          {isPresent ? '✓ Hadir Otomatis' : 'Wajib Hadir'}
                         </span>
                       )}
                       <span className="text-[11px] text-slate-500">· {ev.facilitatorName}</span>

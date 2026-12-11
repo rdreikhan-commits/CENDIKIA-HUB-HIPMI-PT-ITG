@@ -349,14 +349,9 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
               <span>Ruang Belajar LIK Academy · By HIPMI PT ITG</span>
             </div>
 
-            <div className="space-y-1">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                Halo, {profile?.displayName || 'Pembelajar LIK Academy'}! 👋
-              </h1>
-              <p className="text-xs sm:text-sm text-cyan-50/95 leading-relaxed">
-                Lanjutkan modul pembelajaran bertahapmu, kerjakan kuis di setiap akhir bab, ikuti Live Meet mentor HIPMI, dan raih sertifikat PDF resmi.
-              </p>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Halo, {profile?.displayName || 'Pembelajar LIK Academy'}! 👋
+            </h1>
 
             {/* Glass Metric Panels */}
             <div className="grid grid-cols-3 gap-3 pt-1">
@@ -418,11 +413,8 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
               <BookOpen className="w-5 h-5" />
             </div>
             <h3 className="font-extrabold text-slate-900 text-sm group-hover:text-[#0B7285] transition-colors">
-              Katalog &amp; Modul Belajar
+              Katalog Kelas
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Pilih kelas, ikuti sub-modul bertahap, kerjakan tugas praktik &amp; kuis per bab.
-            </p>
           </div>
           <div className="pt-4 flex items-center justify-between">
             <span className="text-xs font-bold text-[#0B7285] group-hover:underline">Buka Katalog</span>
@@ -441,11 +433,8 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
               <Video className="w-5 h-5" />
             </div>
             <h3 className="font-extrabold text-slate-900 text-sm group-hover:text-sky-700 transition-colors">
-              Live Mentoring &amp; Meet
+              Jadwal Zoom &amp; Meet
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Sesi interaktif Google Meet bersama mentor bisnis HIPMI &amp; dosen ITG.
-            </p>
           </div>
           <div className="pt-4 flex items-center justify-between">
             <span className="text-xs font-bold text-sky-600 group-hover:underline">Lihat Agenda</span>
@@ -466,9 +455,6 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
             <h3 className="font-extrabold text-slate-900 text-sm group-hover:text-violet-700 transition-colors">
               Forum &amp; AI Mentor
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Tanya seputar modul, validasi ide startup, dan konsultasi AI Mentor 24/7.
-            </p>
           </div>
           <div className="pt-4 flex items-center justify-between">
             <span className="text-xs font-bold text-violet-600 group-hover:underline">Buka Diskusi</span>
@@ -487,11 +473,8 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
               <Award className="w-5 h-5" />
             </div>
             <h3 className="font-extrabold text-slate-900 text-sm group-hover:text-[#FF7A00] transition-colors">
-              Ujian &amp; Sertifikat PDF
+              Ujian &amp; Sertifikat
             </h3>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Pantau jadwal evaluasi kuis, tren nilai, dan unduh sertifikat PDF ber-QR.
-            </p>
           </div>
           <div className="pt-4 flex items-center justify-between">
             <span className="text-xs font-bold text-[#FF7A00] group-hover:underline">Cek Evaluasi</span>
@@ -510,14 +493,11 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
           </div>
           <div className="space-y-1">
             <span className="inline-block px-3 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FFE066] text-[#064E63]">
-              ★ Asistensi Akademik &amp; Inkubasi
+              ★ Asistensi &amp; Inkubasi
             </span>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-              Butuh Bantuan Tugas Modul atau Validasi Ide Bisnis?
+              Konsultasi Mentor &amp; AI
             </h3>
-            <p className="text-xs text-slate-600 leading-relaxed max-w-2xl">
-              Gunakan Forum Diskusi untuk bertanya kepada mentor HIPMI PT ITG atau konsultasikan rancangan startup Anda dengan AI Mentor kapan saja.
-            </p>
           </div>
         </div>
         <button
@@ -740,14 +720,9 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                 <div className="w-10 h-10 rounded-2xl bg-cyan-50 text-[#0B8391] flex items-center justify-center shrink-0">
                   <Video className="w-5 h-5" />
                 </div>
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900">
-                    Jadwal Pertemuan Zoom &amp; Google Meet
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Sesi mata kuliah Anda otomatis terjadwal wajib. Klik Gabung untuk masuk sekaligus absensi otomatis.
-                  </p>
-                </div>
+                <h2 className="text-base font-extrabold text-slate-900">
+                  Jadwal Pertemuan Zoom &amp; Google Meet
+                </h2>
               </div>
               <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
                 <button
@@ -920,14 +895,9 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
                 <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                   <Clock className="w-5 h-5" />
                 </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Jadwal Evaluasi, UTS &amp; UAS
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Kalender ujian terstruktur dengan pengingat notifikasi otomatis.
-                  </p>
-                </div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Jadwal Ujian
+                </h2>
               </div>
               <button
                 onClick={onNavigateExams}
@@ -967,14 +937,9 @@ th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:left}th{color:
               <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
                 <TrendingUp className="w-5 h-5" />
               </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Tren Nilai Evaluasi Kuis
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Grafik riwayat skor pengerjaan kuis terbaru.
-                </p>
-              </div>
+              <h3 className="text-base font-bold text-slate-900">
+                Tren Nilai Kuis
+              </h3>
             </div>
 
             {recentScores.length === 0 ? (

@@ -252,18 +252,13 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFE066] px-3 py-0.5 text-[11px] font-extrabold text-[#064E63]">
             <Sparkles className="w-3 h-3" />
-            <span>Sesi Kelas Daring (Zoom / Google Meet) · {activeScopeMeta.label}</span>
+            <span>Zoom &amp; Google Meet · {activeScopeMeta.label}</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
             {activeScopeMeta.label === 'Semua Sesi'
-              ? 'Jadwal Sesi Zoom & Google Meet Kelas'
+              ? 'Jadwal Sesi Zoom & Google Meet'
               : activeScopeMeta.label}
           </h1>
-          <p className="text-xs sm:text-sm text-cyan-50/90 max-w-2xl">
-            {canManageEvents
-              ? 'Mahasiswa yang terdaftar pada mata kuliah otomatis terjadwal wajib mengikuti sesi daring. Pantau & sinkronkan absensi langsung dari portal ini.'
-              : 'Tidak perlu mendaftar terpisah — setiap mata kuliah yang Anda ambil otomatis menyertakan seluruh sesi Zoom / Google Meet dan mencatat absensi saat Anda bergabung.'}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -593,14 +588,9 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
         ) : (
           <section className="bg-white border border-teal-100 rounded-3xl overflow-hidden shadow-2xs">
             <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Absensi &amp; Riwayat Presensi Otomatis Mahasiswa
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Seluruh sesi kelas yang Anda ambil otomatis muncul di sini. Kehadiran tercatat otomatis saat Anda klik Gabung Zoom / Google Meet.
-                </p>
-              </div>
+              <h2 className="text-base font-extrabold text-slate-900">
+                Riwayat Absensi &amp; Presensi
+              </h2>
               <div className="text-xs text-slate-600 tabular-nums">
                 Hadir: <strong className="text-emerald-700">{attendingCount}</strong> · Ulasan:{' '}
                 <strong className="text-slate-900">{feedbackCount}</strong>
@@ -819,7 +809,7 @@ export const EventsAndMeetView: React.FC<EventsAndMeetViewProps> = ({
                             </span>
                           ) : isCourseEnrolled ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-50 text-[#084C61] border border-cyan-200">
-                              Wajib · Terdaftar Otomatis via Kelas
+                              Wajib Hadir
                             </span>
                           ) : null}
                         </div>

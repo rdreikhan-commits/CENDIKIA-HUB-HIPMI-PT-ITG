@@ -152,17 +152,47 @@ export default function App() {
     return new URLSearchParams(window.location.search).get('verify')?.trim() || '';
   }, []);
 
-  const [activeView, setActiveView] = useState<AppView>('dashboard');
-  const [eventScope, setEventScope] = useState<EventSidebarFilter>('all');
-  const [eventsMenuExpanded, setEventsMenuExpanded] = useState(false);
-  const [studioTab, setStudioTab] = useState<StudioTabId>('courses_quota');
+  const initialNavState = useMemo(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('lik_academy_nav_v1');
+      return raw
+        ? (JSON.parse(raw) as {
+            activeView?: AppView;
+            selectedCourseId?: string | null;
+            studioTab?: StudioTabId;
+            eventScope?: EventSidebarFilter;
+            desktopSidebarOpen?: boolean;
+          })
+        : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const [activeView, setActiveView] = useState<AppView>(
+    initialNavState?.activeView || 'dashboard'
+  );
+  const [eventScope, setEventScope] = useState<EventSidebarFilter>(
+    initialNavState?.eventScope || 'all'
+  );
+  const [eventsMenuExpanded, setEventsMenuExpanded] = useState(
+    initialNavState?.activeView === 'events'
+  );
+  const [studioTab, setStudioTab] = useState<StudioTabId>(
+    initialNavState?.studioTab || 'courses_quota'
+  );
   const [studioMenuExpanded, setStudioMenuExpanded] = useState(true);
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(
+    initialNavState?.desktopSidebarOpen ?? true
+  );
   const [collapsedNavGroups, setCollapsedNavGroups] = useState<Record<string, boolean>>({});
   const toggleNavGroup = (title: string) =>
     setCollapsedNavGroups((prev) => ({ ...prev, [title]: !prev[title] }));
   const [showLikPublicHome, setShowLikPublicHome] = useState(false);
-  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
+  const [selectedCourseId, setSelectedCourseId] = useState<string | null>(
+    initialNavState?.selectedCourseId || null
+  );
   const [courseReturnView, setCourseReturnView] = useState<AppView>('catalog');
   const [profileHighlightCourseId, setProfileHighlightCourseId] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -175,6 +205,24 @@ export default function App() {
 
   const selectedCourse =
     lms.courses.find((c) => c.id === selectedCourseId) || lms.courses[0] || null;
+
+  useEffect(() => {
+    if (!lms.user || typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(
+        'lik_academy_nav_v1',
+        JSON.stringify({
+          activeView,
+          selectedCourseId,
+          studioTab,
+          eventScope,
+          desktopSidebarOpen,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [lms.user, activeView, selectedCourseId, studioTab, eventScope, desktopSidebarOpen]);
 
   useEffect(() => {
     if (activeView === 'course_detail' && selectedCourse) {

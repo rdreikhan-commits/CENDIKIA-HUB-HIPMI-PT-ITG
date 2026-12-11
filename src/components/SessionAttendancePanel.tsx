@@ -228,7 +228,7 @@ export const SessionAttendancePanel: React.FC<SessionAttendancePanelProps> = ({
               })}
             </select>
             <p className="text-xs text-slate-500">
-              Mata Kuliah: <strong className="text-slate-700">{courseTitle}</strong> · Mahasiswa yang terdaftar di mata kuliah otomatis masuk daftar wajib hadir.
+              Mata Kuliah: <strong className="text-slate-700">{courseTitle}</strong>
             </p>
           </div>
 

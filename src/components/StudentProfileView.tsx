@@ -428,12 +428,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
               Portofolio Sertifikat Resmi
             </div>
             <h2 className="mt-0.5 text-lg font-bold text-slate-900">
-              Sertifikat Digital &amp; Unduhan PDF
+              Sertifikat Digital &amp; PDF
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Setiap sertifikat mencatat ketuntasan materi, tugas modul, kelulusan kuis per modul,
-              serta nilai Ujian Komprehensif Akhir lengkap dengan QR verifikasi.
-            </p>
           </div>
           {certificates.length > 0 && (
             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
@@ -618,11 +614,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Progres Kelas, Tugas &amp; Kuis Modul
+              Progres Kelas &amp; Kuis
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Pantau capaian setiap kelas Anda menuju penerbitan sertifikat PDF.
-            </p>
           </div>
           <button
             type="button"

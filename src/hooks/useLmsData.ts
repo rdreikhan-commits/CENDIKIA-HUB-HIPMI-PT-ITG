@@ -83,7 +83,90 @@ import {
 } from '../types/lms';
 import { KNOWN_TEST_ACCOUNTS } from '../data/mockAccounts';
 import { buildCertificateIdentifiers } from '../utils/certificateUtils';
+import {
+  PersistedLmsSnapshot,
+  loadIndexedDbSnapshot,
+  loadPersistedLmsSnapshot,
+  savePersistedLmsSnapshot,
+} from '../utils/localPersistence';
 import { sendBrowserPushNotification } from '../utils/pushNotifications';
+
+function buildDefaultForumThreads(nowIso: string): ForumThread[] {
+  return [
+    {
+      id: 'thread-demo-1',
+      authorId: 'mock_mahasiswa_fauzan',
+      authorName: 'Fauzan Adhitia',
+      authorRole: 'mahasiswa',
+      courseId: 'course-bisnis-hipmi',
+      courseTitle: 'Bisnis dari Nol sampai Expert BY HIPMI',
+      title: 'Tips Menyusun Pitch Deck untuk Presentasi Tenant LIK ITG',
+      body: 'Apakah teman-teman atau mentor HIPMI punya saran metrik utama yang wajib ada di slide traction untuk UMKM rintisan?',
+      status: 'resolved',
+      upvotes: 4,
+      upvoterIds: ['starter-instructor-hipmi'],
+      replyCount: 1,
+      bestReplyId: 'reply-demo-1',
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+    },
+    {
+      id: 'thread-demo-2',
+      authorId: 'starter-instructor-1',
+      authorName: 'Dr. Raka Pratama, S.T., M.Kom',
+      authorRole: 'dosen',
+      courseId: 'course-web-modern',
+      courseTitle: 'Arsitektur Web Modern & Sistem Terdistribusi',
+      title: 'Diskusi Modul 2: Strategi Caching & Optimasi Latensi',
+      body: 'Silakan bagikan kendala atau hasil eksperimen cache-aside yang sudah dicoba pada tugas praktik Modul 2.',
+      status: 'open',
+      upvotes: 2,
+      upvoterIds: [],
+      replyCount: 0,
+      bestReplyId: '',
+      createdAtIso: nowIso,
+      updatedAtIso: nowIso,
+    },
+  ];
+}
+
+function buildDefaultForumReplies(nowIso: string): Record<string, ForumReply[]> {
+  return {
+    'thread-demo-1': [
+      {
+        id: 'reply-demo-1',
+        threadId: 'thread-demo-1',
+        authorId: 'starter-instructor-hipmi',
+        authorName: 'Hendra Wijaya, MBA',
+        authorRole: 'instruktur',
+        body: 'Fokuskan pada 3 hal: validasi masalah nyata pelanggan, unit economics sederhana (CAC vs margin), dan bukti repeat order awal.',
+        isBestAnswer: true,
+        createdAtIso: nowIso,
+      },
+    ],
+  };
+}
+
+function buildDefaultFauzanEventReg(): EventRegistration {
+  return {
+    id: 'reg-mock-past-1',
+    userId: 'mock_mahasiswa_fauzan',
+    userName: 'Fauzan Adhitia',
+    eventId: 'evt-past-orientation',
+    courseId: 'course-bisnis-hipmi',
+    hostId: 'starter-instructor-hipmi',
+    eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
+    status: 'attending',
+    attendanceSource: 'auto_meet_join',
+    joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    feedbackRating: 5,
+    feedbackComment:
+      'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
+    registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+    updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
 
 export function emailToInviteKey(email: string): string {
   return email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -121,49 +204,71 @@ export function useLmsData() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [privateInfo, setPrivateInfo] = useState<UserPrivateInfo | null>(null);
 
-  const [customCourses, setCustomCourses] = useState<Course[]>([]);
-  const [ownCourses, setOwnCourses] = useState<Course[]>([]);
-  const [courseQuotas, setCourseQuotas] = useState<Record<string, CourseQuota>>({});
+  const snapshotRef = useRef<PersistedLmsSnapshot>(loadPersistedLmsSnapshot());
+  const hydratedMockUidRef = useRef<string | null>(null);
+
+  const [customCourses, setCustomCourses] = useState<Course[]>(
+    () => snapshotRef.current.customCourses
+  );
+  const [ownCourses, setOwnCourses] = useState<Course[]>(() =>
+    mockUser
+      ? snapshotRef.current.customCourses.filter((c) => c.instructorId === mockUser.uid)
+      : []
+  );
+  const [courseQuotas, setCourseQuotas] = useState<Record<string, CourseQuota>>(
+    () => snapshotRef.current.courseQuotas
+  );
   const [materialsByCourse, setMaterialsByCourse] = useState<Record<string, Material[]>>(() => ({
     ...STARTER_MATERIALS,
+    ...snapshotRef.current.materialsByCourse,
   }));
-  const [customQuizzes, setCustomQuizzes] = useState<Quiz[]>([]);
+  const [customQuizzes, setCustomQuizzes] = useState<Quiz[]>(
+    () => snapshotRef.current.customQuizzes
+  );
 
-  const [studentEnrollments, setStudentEnrollments] = useState<Enrollment[]>([]);
+  const [studentEnrollments, setStudentEnrollments] = useState<Enrollment[]>(() =>
+    mockUser ? snapshotRef.current.enrollmentsByUser[mockUser.uid] || [] : []
+  );
   const [ownInstructorEnrollments, setOwnInstructorEnrollments] = useState<Enrollment[]>([]);
   const [starterEnrollments, setStarterEnrollments] = useState<Enrollment[]>([]);
   const [allAdminEnrollments, setAllAdminEnrollments] = useState<Enrollment[]>([]);
 
-  const [studentAttempts, setStudentAttempts] = useState<QuizAttempt[]>([]);
+  const [studentAttempts, setStudentAttempts] = useState<QuizAttempt[]>(() =>
+    mockUser ? snapshotRef.current.attemptsByUser[mockUser.uid] || [] : []
+  );
   const [instructorAttempts, setInstructorAttempts] = useState<QuizAttempt[]>([]);
   const [starterAttempts, setStarterAttempts] = useState<QuizAttempt[]>([]);
 
-  const [customExams, setCustomExams] = useState<ExamSchedule[]>([]);
-  const [customEvents, setCustomEvents] = useState<EventItem[]>([]);
-  const [userEventRegs, setUserEventRegs] = useState<EventRegistration[]>(() => [
-    {
-      id: 'reg-mock-past-1',
-      userId: 'mock_mahasiswa_fauzan',
-      userName: 'Fauzan Adhitia',
-      eventId: 'evt-past-orientation',
-      courseId: 'course-bisnis-hipmi',
-      hostId: 'starter-instructor-hipmi',
-      eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
-      status: 'attending',
-      attendanceSource: 'auto_meet_join',
-      joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-      syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-      feedbackRating: 5,
-      feedbackComment: 'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
-      registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-      updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-  ]);
+  const [customExams, setCustomExams] = useState<ExamSchedule[]>(
+    () => snapshotRef.current.customExams
+  );
+  const [customEvents, setCustomEvents] = useState<EventItem[]>(
+    () => snapshotRef.current.customEvents
+  );
+  const [userEventRegs, setUserEventRegs] = useState<EventRegistration[]>(() => {
+    if (mockUser && snapshotRef.current.eventRegsByUser[mockUser.uid]) {
+      return snapshotRef.current.eventRegsByUser[mockUser.uid];
+    }
+    if (!mockUser || mockUser.uid === 'mock_mahasiswa_fauzan') {
+      return [buildDefaultFauzanEventReg()];
+    }
+    return [];
+  });
   const [hostEventRegs, setHostEventRegs] = useState<EventRegistration[]>([]);
   const [adminEventRegs, setAdminEventRegs] = useState<EventRegistration[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [forumThreads, setForumThreads] = useState<ForumThread[]>([]);
-  const [repliesByThread, setRepliesByThread] = useState<Record<string, ForumReply[]>>({});
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    mockUser ? snapshotRef.current.notificationsByUser[mockUser.uid] || [] : []
+  );
+  const [forumThreads, setForumThreads] = useState<ForumThread[]>(() =>
+    snapshotRef.current.forumThreads.length > 0
+      ? snapshotRef.current.forumThreads
+      : buildDefaultForumThreads(new Date().toISOString())
+  );
+  const [repliesByThread, setRepliesByThread] = useState<Record<string, ForumReply[]>>(() =>
+    Object.keys(snapshotRef.current.repliesByThread).length > 0
+      ? snapshotRef.current.repliesByThread
+      : buildDefaultForumReplies(new Date().toISOString())
+  );
 
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
   const [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
@@ -172,7 +277,9 @@ export function useLmsData() {
 
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [accountInvites, setAccountInvites] = useState<AccountInvite[]>([]);
-  const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
+  const [certificates, setCertificates] = useState<CertificateRecord[]>(() =>
+    mockUser ? snapshotRef.current.certificatesByUser[mockUser.uid] || [] : []
+  );
   const backfilledCertIdsRef = useRef<Set<string>>(new Set());
   const backfilledVerifyCodesRef = useRef<Set<string>>(new Set());
 
@@ -412,99 +519,73 @@ export function useLmsData() {
     };
   }, [authReady, user]);
 
-  // Core Firestore listeners (only when authenticated)
+  // Restore any oversized attachments (e.g. uploaded PPTX/PDF DataURLs) from IndexedDB on mount
   useEffect(() => {
-    if (!authReady || !user) {
-      setCustomCourses([]);
-      setOwnCourses([]);
-      setCourseQuotas({});
-      setCustomQuizzes([]);
-      setStudentEnrollments([]);
-      setOwnInstructorEnrollments([]);
-      setStarterEnrollments([]);
-      setAllAdminEnrollments([]);
-      setStudentAttempts([]);
-      setInstructorAttempts([]);
-      setStarterAttempts([]);
-      setCustomExams([]);
-      setCustomEvents([]);
+    let active = true;
+    void loadIndexedDbSnapshot().then((idbSnap) => {
+      if (!active || !idbSnap || user) return;
+      const mergedMaterials: Record<string, Material[]> = {};
+      for (const [cid, list] of Object.entries(idbSnap.materialsByCourse)) {
+        if (list.some((m) => m.attachmentUrl)) {
+          mergedMaterials[cid] = list;
+        }
+      }
+      if (Object.keys(mergedMaterials).length > 0) {
+        setMaterialsByCourse((prev) => ({
+          ...prev,
+          ...mergedMaterials,
+        }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  // Core Firestore listeners (when Firebase-authenticated) or persisted local hydration (when in Demo mode)
+  useEffect(() => {
+    if (!authReady) {
+      return;
+    }
+
+    if (!user) {
       if (mockUser) {
+        const snap = snapshotRef.current;
         const nowIso = new Date().toISOString();
-        setForumThreads([
-          {
-            id: 'thread-demo-1',
-            authorId: 'mock_mahasiswa_fauzan',
-            authorName: 'Fauzan Adhitia',
-            authorRole: 'mahasiswa',
-            courseId: 'course-bisnis-hipmi',
-            courseTitle: 'Bisnis dari Nol sampai Expert BY HIPMI',
-            title: 'Tips Menyusun Pitch Deck untuk Presentasi Tenant LIK ITG',
-            body: 'Apakah teman-teman atau mentor HIPMI punya saran metrik utama yang wajib ada di slide traction untuk UMKM rintisan?',
-            status: 'resolved',
-            upvotes: 4,
-            upvoterIds: ['starter-instructor-hipmi'],
-            replyCount: 1,
-            bestReplyId: 'reply-demo-1',
-            createdAtIso: nowIso,
-            updatedAtIso: nowIso,
-          },
-          {
-            id: 'thread-demo-2',
-            authorId: 'starter-instructor-1',
-            authorName: 'Dr. Raka Pratama, S.T., M.Kom',
-            authorRole: 'dosen',
-            courseId: 'course-web-modern',
-            courseTitle: 'Arsitektur Web Modern & Sistem Terdistribusi',
-            title: 'Diskusi Modul 2: Strategi Caching & Optimasi Latensi',
-            body: 'Silakan bagikan kendala atau hasil eksperimen cache-aside yang sudah dicoba pada tugas praktik Modul 2.',
-            status: 'open',
-            upvotes: 2,
-            upvoterIds: [],
-            replyCount: 0,
-            bestReplyId: '',
-            createdAtIso: nowIso,
-            updatedAtIso: nowIso,
-          },
-        ]);
-        setRepliesByThread({
-          'thread-demo-1': [
-            {
-              id: 'reply-demo-1',
-              threadId: 'thread-demo-1',
-              authorId: 'starter-instructor-hipmi',
-              authorName: 'Hendra Wijaya, MBA',
-              authorRole: 'instruktur',
-              body: 'Fokuskan pada 3 hal: validasi masalah nyata pelanggan, unit economics sederhana (CAC vs margin), dan bukti repeat order awal.',
-              isBestAnswer: true,
-              createdAtIso: nowIso,
-            },
-          ],
-        });
-        if (mockUser.uid === 'mock_mahasiswa_fauzan') {
-          setUserEventRegs([
-            {
-              id: 'reg-mock-past-1',
-              userId: 'mock_mahasiswa_fauzan',
-              userName: 'Fauzan Adhitia',
-              eventId: 'evt-past-orientation',
-              courseId: 'course-bisnis-hipmi',
-              hostId: 'starter-instructor-hipmi',
-              eventTitle: 'Webinar Orientasi Akademik & Inkubasi Bisnis Mahasiswa HIPMI-PT ITG',
-              status: 'attending',
-              attendanceSource: 'auto_meet_join',
-              joinedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-              syncedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-              feedbackRating: 5,
-              feedbackComment:
-                'Sangat menginspirasi! Penjelasan alur inkubasi bisnis kampus sangat jelas dan aplikatif.',
-              registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
-              updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-            },
-          ]);
+        const uid = mockUser.uid;
+        const mockRole = normalizeRole(mockProfile?.role);
+
+        setCustomCourses(snap.customCourses);
+        setOwnCourses(snap.customCourses.filter((c) => c.instructorId === uid));
+        setCourseQuotas(snap.courseQuotas);
+        setMaterialsByCourse({ ...STARTER_MATERIALS, ...snap.materialsByCourse });
+        setCustomQuizzes(snap.customQuizzes);
+        setCustomExams(snap.customExams);
+        setCustomEvents(snap.customEvents);
+
+        setForumThreads(
+          snap.forumThreads.length > 0 ? snap.forumThreads : buildDefaultForumThreads(nowIso)
+        );
+        setRepliesByThread(
+          Object.keys(snap.repliesByThread).length > 0
+            ? snap.repliesByThread
+            : buildDefaultForumReplies(nowIso)
+        );
+
+        setStudentEnrollments(snap.enrollmentsByUser[uid] || []);
+        setStudentAttempts(snap.attemptsByUser[uid] || []);
+        setCertificates(snap.certificatesByUser[uid] || []);
+        setNotifications(snap.notificationsByUser[uid] || []);
+
+        const savedRegs = snap.eventRegsByUser[uid];
+        if (savedRegs) {
+          setUserEventRegs(savedRegs);
+        } else if (uid === 'mock_mahasiswa_fauzan') {
+          setUserEventRegs([buildDefaultFauzanEventReg()]);
         } else {
           setUserEventRegs([]);
         }
-        const mockRole = normalizeRole(mockProfile?.role);
+
         if (mockRole === 'dosen' || mockRole === 'instruktur' || mockRole === 'admin_master') {
           const demoEnrollments: Enrollment[] = [
             {
@@ -550,8 +631,18 @@ export function useLmsData() {
               updatedAtIso: nowIso,
             },
           ];
-          setStarterEnrollments(demoEnrollments);
-          setHostEventRegs([
+          const persistedEnrollmentsMap = new Map<string, Enrollment>();
+          for (const dEnr of demoEnrollments) {
+            persistedEnrollmentsMap.set(`${dEnr.userId}_${dEnr.courseId}`, dEnr);
+          }
+          for (const list of Object.values(snap.enrollmentsByUser)) {
+            for (const enr of list) {
+              persistedEnrollmentsMap.set(`${enr.userId}_${enr.courseId}`, enr);
+            }
+          }
+          setStarterEnrollments(Array.from(persistedEnrollmentsMap.values()));
+
+          const demoHostRegs: EventRegistration[] = [
             {
               id: 'mock_mahasiswa_fauzan_evt-past-orientation',
               userId: 'mock_mahasiswa_fauzan',
@@ -586,44 +677,73 @@ export function useLmsData() {
               registeredAtIso: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
               updatedAtIso: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
             },
-          ]);
-          setStarterAttempts([
-            {
-              id: 'demo_att_fauzan_1',
-              userId: 'mock_mahasiswa_fauzan',
-              userName: 'Fauzan Adhitia',
-              courseId: 'course-bisnis-hipmi',
-              quizId: 'quiz-bisnis-hipmi',
-              instructorId: 'starter-instructor-hipmi',
-              score: 88,
-              passed: true,
-              correctCount: 13,
-              totalQuestions: 15,
-              durationSeconds: 420,
-              answers: [],
-              wrongQuestionIndices: [],
-              createdAtIso: nowIso,
-            },
-          ]);
+          ];
+          const persistedHostRegMap = new Map<string, EventRegistration>();
+          for (const hr of demoHostRegs) {
+            persistedHostRegMap.set(`${hr.userId}_${hr.eventId}`, hr);
+          }
+          for (const list of Object.values(snap.eventRegsByUser)) {
+            for (const reg of list) {
+              persistedHostRegMap.set(`${reg.userId}_${reg.eventId}`, reg);
+            }
+          }
+          setHostEventRegs(Array.from(persistedHostRegMap.values()));
+
+          const persistedAttemptsMap = new Map<string, QuizAttempt>();
+          persistedAttemptsMap.set('demo_att_fauzan_1', {
+            id: 'demo_att_fauzan_1',
+            userId: 'mock_mahasiswa_fauzan',
+            userName: 'Fauzan Adhitia',
+            courseId: 'course-bisnis-hipmi',
+            quizId: 'quiz-bisnis-hipmi',
+            instructorId: 'starter-instructor-hipmi',
+            score: 88,
+            passed: true,
+            correctCount: 13,
+            totalQuestions: 15,
+            durationSeconds: 420,
+            answers: [],
+            wrongQuestionIndices: [],
+            createdAtIso: nowIso,
+          });
+          for (const list of Object.values(snap.attemptsByUser)) {
+            for (const att of list) {
+              persistedAttemptsMap.set(att.id, att);
+            }
+          }
+          setStarterAttempts(Array.from(persistedAttemptsMap.values()));
         } else {
+          setStarterEnrollments([]);
           setHostEventRegs([]);
+          setStarterAttempts([]);
         }
+
+        hydratedMockUidRef.current = uid;
       } else {
+        hydratedMockUidRef.current = null;
+        setStudentEnrollments([]);
+        setOwnInstructorEnrollments([]);
+        setStarterEnrollments([]);
+        setAllAdminEnrollments([]);
+        setStudentAttempts([]);
+        setInstructorAttempts([]);
+        setStarterAttempts([]);
         setUserEventRegs([]);
-        setForumThreads([]);
         setHostEventRegs([]);
+        setAdminEventRegs([]);
+        setNotifications([]);
+        setCertificates([]);
       }
-      setAdminEventRegs([]);
-      setNotifications([]);
       setSubscription(null);
       setInvoices([]);
       setApiKeys([]);
       setSyncLogs([]);
-      setCertificates([]);
       backfilledCertIdsRef.current.clear();
       backfilledVerifyCodesRef.current.clear();
       return;
     }
+
+    hydratedMockUidRef.current = null;
 
     const uid = user.uid;
 
@@ -4625,17 +4745,98 @@ export function useLmsData() {
   }, [showToast]);
 
   const logout = useCallback(async () => {
+    hydratedMockUidRef.current = null;
     setMockUser(null);
     setMockProfile(null);
     try {
       localStorage.removeItem('cendekia_mock_user');
       localStorage.removeItem('cendekia_mock_profile');
+      localStorage.removeItem('lik_academy_nav_v1');
     } catch {
       // Ignore storage errors
     }
     await signOut(auth);
     showToast('Anda telah keluar dari akun.');
   }, [showToast]);
+
+  // Continuously persist local/demo LMS data across refreshes (localStorage + IndexedDB)
+  useEffect(() => {
+    if (user || !mockUser || hydratedMockUidRef.current !== mockUser.uid) {
+      return;
+    }
+    const uid = mockUser.uid;
+    const prev = snapshotRef.current;
+
+    const modifiedMaterials: Record<string, Material[]> = {};
+    for (const [cid, list] of Object.entries(materialsByCourse)) {
+      const starterList = STARTER_MATERIALS[cid];
+      if (!starterList || JSON.stringify(list) !== JSON.stringify(starterList)) {
+        modifiedMaterials[cid] = list;
+      }
+    }
+
+    const nextEventRegsByUser: Record<string, EventRegistration[]> = {
+      ...prev.eventRegsByUser,
+      [uid]: userEventRegs,
+    };
+    for (const hReg of hostEventRegs) {
+      const existingList = nextEventRegsByUser[hReg.userId] || [];
+      nextEventRegsByUser[hReg.userId] = [
+        hReg,
+        ...existingList.filter((r) => r.eventId !== hReg.eventId),
+      ];
+    }
+
+    const nextSnapshot: PersistedLmsSnapshot = {
+      version: 1,
+      updatedAtIso: new Date().toISOString(),
+      customCourses,
+      courseQuotas,
+      materialsByCourse: modifiedMaterials,
+      customQuizzes,
+      customExams,
+      customEvents,
+      enrollmentsByUser: {
+        ...prev.enrollmentsByUser,
+        [uid]: studentEnrollments,
+      },
+      attemptsByUser: {
+        ...prev.attemptsByUser,
+        [uid]: studentAttempts,
+      },
+      eventRegsByUser: nextEventRegsByUser,
+      certificatesByUser: {
+        ...prev.certificatesByUser,
+        [uid]: certificates,
+      },
+      notificationsByUser: {
+        ...prev.notificationsByUser,
+        [uid]: notifications,
+      },
+      forumThreads,
+      repliesByThread,
+    };
+
+    snapshotRef.current = nextSnapshot;
+    savePersistedLmsSnapshot(nextSnapshot);
+  }, [
+    user,
+    mockUser,
+    customCourses,
+    courseQuotas,
+    materialsByCourse,
+    customQuizzes,
+    customExams,
+    customEvents,
+    studentEnrollments,
+    studentAttempts,
+    userEventRegs,
+    hostEventRegs,
+    certificates,
+    notifications,
+    forumThreads,
+    repliesByThread,
+  ]);
 
   return {
     user: activeUser,
