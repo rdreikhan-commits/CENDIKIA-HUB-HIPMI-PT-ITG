@@ -30,16 +30,18 @@ import {
   LIK_CONTACT_DATA,
   LIK_HERO_DATA,
 } from '../data/likProfileData';
-import { HERO_IMAGE_URL, STARTER_COURSES } from '../data/starterData';
-import { CertificateVerificationRecord } from '../types/lms';
+import { HERO_IMAGE_URL, STARTER_COURSES, getInitialNewsArticles } from '../data/starterData';
+import { CertificateVerificationRecord, NewsArticle } from '../types/lms';
 import { CertificateVerificationSection } from './CertificateVerificationSection';
 import { CourseThumbnail } from './CourseThumbnail';
 import { LikProfileSections } from './LikProfileView';
+import { NewsArticlesView } from './NewsArticlesView';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface PublicWebsitePortalProps {
   initialVerifyCode?: string;
   isLoggedIn?: boolean;
+  newsArticles?: NewsArticle[];
   onEnterLms?: () => void;
   onOpenAuth: (mode: 'login' | 'register') => void;
   onVerifyCertificate: (code: string) => Promise<CertificateVerificationRecord | null>;
@@ -126,6 +128,7 @@ const RUANGGURU_DOCK_ITEMS = [
 export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
   initialVerifyCode = '',
   isLoggedIn = false,
+  newsArticles,
   onEnterLms,
   onOpenAuth,
   onVerifyCertificate,
@@ -177,8 +180,8 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
   return (
     <div className="min-h-screen bg-[#F3FAFB] text-slate-900 flex flex-col">
       {/* Top Bar — Ruangguru-Style Clean Sticky Header */}
-      <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-teal-100 shadow-2xs px-4 sm:px-8">
-        <div className="max-w-[1280px] mx-auto h-full flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-md border-b border-teal-100 shadow-2xs px-4 sm:px-6">
+        <div className="max-w-[1280px] mx-auto h-full flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand: LIK ITG × LIK Academy */}
           <a
             href="#beranda"
@@ -186,14 +189,14 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
               e.preventDefault();
               scrollToSection('beranda');
             }}
-            className="flex items-center gap-3 shrink-0"
+            className="flex items-center gap-2.5 shrink-0"
           >
             <img
               src="/assets/logo-lik-itg.png"
               alt="Lembaga Inovasi dan Kewirausahaan ITG"
-              className="h-9 sm:h-10 w-auto object-contain"
+              className="h-8 sm:h-9 w-auto object-contain"
             />
-            <div className="hidden sm:block pl-3 border-l border-slate-200">
+            <div className="hidden sm:block pl-2.5 border-l border-slate-200">
               <span className="block text-sm font-extrabold tracking-tight text-[#084C61] leading-none">
                 LIK Academy
               </span>
@@ -204,7 +207,7 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
           </a>
 
           {/* Primary Navigation Menu */}
-          <nav className="hidden lg:flex items-center gap-5 text-sm font-semibold text-slate-600">
+          <nav className="hidden lg:flex items-center gap-3 xl:gap-5 text-[13px] xl:text-sm font-semibold text-slate-600">
             <button
               type="button"
               onClick={() => scrollToSection('beranda')}
@@ -270,7 +273,7 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
               onClick={() => scrollToSection('layanan-program')}
               className="hover:text-[#0B7285] transition-colors whitespace-nowrap"
             >
-              Layanan &amp; Program
+              Program
             </button>
 
             <button
@@ -278,7 +281,15 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
               onClick={() => scrollToSection('alur-pendaftaran')}
               className="hover:text-[#0B7285] transition-colors whitespace-nowrap"
             >
-              Alur Tenant
+              Tenant
+            </button>
+
+            <button
+              type="button"
+              onClick={() => scrollToSection('berita-prestasi')}
+              className="hover:text-[#0B7285] transition-colors whitespace-nowrap"
+            >
+              Berita
             </button>
 
             {/* Menu LIK Academy LMS Dropdown */}
@@ -405,6 +416,13 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
               className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-bold text-[#084C61] bg-cyan-50 hover:bg-cyan-100"
             >
               Katalog Kelas LIK Academy (By HIPMI PT ITG)
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('berita-prestasi')}
+              className="w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-cyan-50"
+            >
+              Berita &amp; Prestasi
             </button>
             <button
               type="button"
@@ -733,6 +751,17 @@ export const PublicWebsitePortal: React.FC<PublicWebsitePortalProps> = ({
           onRegisterIncubation={() => handleOpenCendekiaPortal('register')}
           onExploreCendekiaHub={() => scrollToSection('cendekiahub')}
         />
+
+        {/* 3.5 Berita, Info & Prestasi Juara */}
+        <section
+          id="berita-prestasi"
+          className="max-w-[1280px] mx-auto px-4 sm:px-8 py-12"
+        >
+          <NewsArticlesView
+            articles={newsArticles && newsArticles.length > 0 ? newsArticles : getInitialNewsArticles()}
+            compactPublic
+          />
+        </section>
 
         {/* 4. Verifikasi Keaslian Sertifikat Publik */}
         <section

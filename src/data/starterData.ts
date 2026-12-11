@@ -5,6 +5,7 @@ import {
   ExamSchedule,
   Material,
   ModuleQuiz,
+  NewsArticle,
   Quiz,
   SubscriptionPlan,
 } from '../types/lms';
@@ -343,3 +344,59 @@ export function getInitialEvents(): EventItem[] {
 }
 
 export const STARTER_ASSIGNMENTS: Record<string, Assignment[]> = STARTER_MODULE_ASSIGNMENTS;
+
+export function getInitialNewsArticles(): NewsArticle[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'news-juara-p2mw-2026',
+      title: 'Tim Tenant LIK ITG Raih Juara 1 Kompetisi Bisnis Digital Nasional',
+      category: 'Prestasi & Juara',
+      achievementLabel: 'Juara 1 Nasional',
+      winnerNames: 'Tim AgroSmart ITG (Fauzan Adhitia & Tim)',
+      summary:
+        'Inovasi rantai pasok pangan lokal binaan Inkubator Bisnis LIK ITG × HIPMI PT ITG berhasil meraih Juara 1 Kategori Bisnis Digital.',
+      contentHtml:
+        '<h2>Prestasi Mahasiswa Wirausaha ITG</h2><p>Tim binaan Lembaga Inovasi dan Kewirausahaan (LIK) Institut Teknologi Garut bersama mentor HIPMI PT ITG resmi meraih <strong>Juara 1 Kompetisi Bisnis Digital Nasional 2026</strong>.</p><ul><li>Validasi lebih dari 45 mitra petani lokal di Kabupaten Garut</li><li>Peningkatan omzet 3x selama masa inkubasi 4 bulan</li><li>Siap melaju ke pendanaan hilirisasi tahap lanjut</li></ul>',
+      pinned: true,
+      authorId: 'starter-instructor-hipmi',
+      authorName: 'Hendra Wijaya, MBA',
+      publishedAtIso: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAtIso: new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      isStarter: true,
+    },
+    {
+      id: 'news-info-inkubasi-2026',
+      title: 'Info Pendaftaran Program Inkubasi Tenant & Akselerasi P2MW',
+      category: 'Info & Pengumuman',
+      achievementLabel: 'Info Resmi',
+      summary:
+        'Dibuka pendaftaran batch terbaru untuk mahasiswa ITG yang memiliki prototipe produk atau usaha rintisan siap dikembangkan.',
+      contentHtml:
+        '<h2>Jadwal &amp; Syarat Pendaftaran</h2><p>LIK ITG membuka pendaftaran <strong>Program Inkubasi Tenant Batch Baru</strong> dengan pendampingan intensif mentor praktisi HIPMI.</p><ol><li>Mahasiswa aktif Institut Teknologi Garut</li><li>Memiliki tim 2–5 orang dengan ide/usaha berjalan</li><li>Menyelesaikan kelas dasar di LIK Academy</li></ol>',
+      pinned: false,
+      authorId: 'starter-instructor-1',
+      authorName: 'Dr. Raka Pratama, S.T., M.Kom',
+      publishedAtIso: new Date(now - 4 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAtIso: new Date(now - 4 * 24 * 60 * 60 * 1000).toISOString(),
+      isStarter: true,
+    },
+    {
+      id: 'news-demo-day-hipmi',
+      title: 'Demo Day Startup & Pitching Bersama Investor HIPMI PT ITG',
+      category: 'Liputan Kegiatan',
+      achievementLabel: 'Kegiatan',
+      winnerNames: '12 Startup Tenant Terpilih LIK ITG',
+      summary:
+        'Dua belas tim tenant mempresentasikan model bisnis dan traksi pasar di hadapan juri praktisi serta jaringan pengusaha muda.',
+      contentHtml:
+        '<p>Sebanyak <strong>12 startup mahasiswa ITG</strong> menampilkan hasil pengembangan produk selama satu semester di hadapan panel juri BPC HIPMI Garut.</p><p>Tiga tim terbaik mendapatkan dukungan mentoring lanjutan serta akses jejaring kemitraan UMKM daerah.</p>',
+      pinned: false,
+      authorId: 'starter-instructor-hipmi',
+      authorName: 'Hendra Wijaya, MBA',
+      publishedAtIso: new Date(now - 6 * 24 * 60 * 60 * 1000).toISOString(),
+      updatedAtIso: new Date(now - 6 * 24 * 60 * 60 * 1000).toISOString(),
+      isStarter: true,
+    },
+  ];
+}

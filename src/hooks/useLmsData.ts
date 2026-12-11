@@ -32,6 +32,7 @@ import {
   STARTER_QUIZZES,
   getInitialEvents,
   getInitialExamSchedules,
+  getInitialNewsArticles,
 } from '../data/starterData';
 import {
   ADMIN_EMAIL,
@@ -66,6 +67,8 @@ import {
   MaterialFileType,
   MeetingPlatform,
   ModuleQuizResult,
+  NewsArticle,
+  NewsCategory,
   NormalizedRole,
   NotificationItem,
   PaymentMethod,
@@ -244,6 +247,11 @@ export function useLmsData() {
   );
   const [customEvents, setCustomEvents] = useState<EventItem[]>(
     () => snapshotRef.current.customEvents
+  );
+  const [customNewsArticles, setCustomNewsArticles] = useState<NewsArticle[]>(() =>
+    snapshotRef.current.newsArticles && snapshotRef.current.newsArticles.length > 0
+      ? snapshotRef.current.newsArticles
+      : getInitialNewsArticles()
   );
   const [userEventRegs, setUserEventRegs] = useState<EventRegistration[]>(() => {
     if (mockUser && snapshotRef.current.eventRegsByUser[mockUser.uid]) {
@@ -536,6 +544,13 @@ export function useLmsData() {
           ...mergedMaterials,
         }));
       }
+      if (idbSnap.newsArticles && idbSnap.newsArticles.length > 0) {
+        snapshotRef.current = {
+          ...snapshotRef.current,
+          newsArticles: idbSnap.newsArticles,
+        };
+        setCustomNewsArticles(idbSnap.newsArticles);
+      }
     });
     return () => {
       active = false;
@@ -562,6 +577,11 @@ export function useLmsData() {
         setCustomQuizzes(snap.customQuizzes);
         setCustomExams(snap.customExams);
         setCustomEvents(snap.customEvents);
+        setCustomNewsArticles(
+          snap.newsArticles && snap.newsArticles.length > 0
+            ? snap.newsArticles
+            : getInitialNewsArticles()
+        );
 
         setForumThreads(
           snap.forumThreads.length > 0 ? snap.forumThreads : buildDefaultForumThreads(nowIso)
@@ -928,6 +948,21 @@ export function useLmsData() {
       (error) => handleFirestoreError(error, OperationType.LIST, 'events')
     );
 
+    const unsubNewsArticles = onSnapshot(
+      collection(db, 'newsArticles'),
+      (snap) => {
+        const remote = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<NewsArticle, 'id'>),
+        }));
+        const merged = new Map<string, NewsArticle>();
+        for (const item of getInitialNewsArticles()) merged.set(item.id, item);
+        for (const item of remote) merged.set(item.id, item);
+        setCustomNewsArticles(Array.from(merged.values()));
+      },
+      (error) => handleFirestoreError(error, OperationType.LIST, 'newsArticles')
+    );
+
     const unsubUserEventRegs = onSnapshot(
       query(collection(db, 'eventRegistrations'), where('userId', '==', uid)),
       (snap) => {
@@ -1178,6 +1213,7 @@ export function useLmsData() {
       unsubInstructorAttempts();
       unsubExams();
       unsubEvents();
+      unsubNewsArticles();
       unsubUserEventRegs();
       unsubHostEventRegs();
       unsubNotifications();
@@ -3648,6 +3684,185 @@ export function useLmsData() {
     [user, mockUser, profile, showToast]
   );
 
+  const newsArticles = useMemo(() => {
+    return [...customNewsArticles].sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+        return a.pinned ? -1 : 1;
+      }
+      return b.publishedAtIso.localeCompare(a.publishedAtIso);
+    });
+  }, [customNewsArticles]);
+
+  const createNewsArticle = useCallback(
+    async (input: {
+      title: string;
+      category: NewsCategory;
+      summary: string;
+      contentHtml: string;
+      imageUrl?: string;
+      imageName?: string;
+      winnerNames?: string;
+      achievementLabel?: string;
+      pinned?: boolean;
+    }): Promise<boolean> => {
+      const activeActor = user || mockUser;
+      if (!activeActor) return false;
+      const cleanTitle = input.title.trim().slice(0, 160);
+      if (!cleanTitle) {
+        showToast('Judul artikel tidak boleh kosong.');
+        return false;
+      }
+      const nowIso = new Date().toISOString();
+      const authorName = (
+        profile?.displayName ||
+        mockProfile?.displayName ||
+        activeActor.displayName ||
+        'Admin LIK ITG'
+      ).slice(0, 100);
+      const articleId = `news-${Date.now()}`;
+      const articleData: NewsArticle = {
+        id: articleId,
+        title: cleanTitle,
+        category: input.category,
+        summary: input.summary.trim().slice(0, 260) || cleanTitle,
+        contentHtml: input.contentHtml.trim() || `<p>${cleanTitle}</p>`,
+        imageUrl: input.imageUrl?.trim() || undefined,
+        winnerNames: input.winnerNames?.trim().slice(0, 180) || undefined,
+        achievementLabel: input.achievementLabel?.trim().slice(0, 80) || undefined,
+        authorId: activeActor.uid,
+        authorName,
+        pinned: Boolean(input.pinned),
+        publishedAtIso: nowIso,
+        updatedAtIso: nowIso,
+      };
+
+      setCustomNewsArticles((prev) => [articleData, ...prev]);
+
+      if (!user && mockUser) {
+        showToast(`Artikel "${cleanTitle}" berhasil diterbitkan.`);
+        return true;
+      }
+      try {
+        await setDoc(doc(db, 'newsArticles', articleId), {
+          ...articleData,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        showToast(`Artikel "${cleanTitle}" berhasil diterbitkan.`);
+        return true;
+      } catch {
+        showToast(`Artikel "${cleanTitle}" disimpan lokal.`);
+        return true;
+      }
+    },
+    [user, mockUser, profile, mockProfile, showToast]
+  );
+
+  const updateNewsArticle = useCallback(
+    async (
+      articleId: string,
+      updates: {
+        title: string;
+        category: NewsCategory;
+        summary: string;
+        contentHtml: string;
+        imageUrl?: string;
+        imageName?: string;
+        winnerNames?: string;
+        achievementLabel?: string;
+        pinned?: boolean;
+      }
+    ): Promise<boolean> => {
+      const cleanTitle = updates.title.trim().slice(0, 160);
+      if (!cleanTitle) {
+        showToast('Judul artikel tidak boleh kosong.');
+        return false;
+      }
+      const nowIso = new Date().toISOString();
+      let updatedTarget: NewsArticle | null = null;
+      setCustomNewsArticles((prev) =>
+        prev.map((item): NewsArticle => {
+          if (item.id !== articleId) return item;
+          const nextItem: NewsArticle = {
+            ...item,
+            title: cleanTitle,
+            category: updates.category,
+            summary: updates.summary.trim().slice(0, 260) || cleanTitle,
+            contentHtml: updates.contentHtml.trim() || `<p>${cleanTitle}</p>`,
+            imageUrl: updates.imageUrl?.trim() || undefined,
+            winnerNames: updates.winnerNames?.trim().slice(0, 180) || undefined,
+            achievementLabel: updates.achievementLabel?.trim().slice(0, 80) || undefined,
+            pinned: Boolean(updates.pinned),
+            updatedAtIso: nowIso,
+          };
+          updatedTarget = nextItem;
+          return nextItem;
+        })
+      );
+
+      if (!user && mockUser) {
+        showToast(`Artikel "${cleanTitle}" diperbarui.`);
+        return true;
+      }
+      try {
+        if (updatedTarget) {
+          await setDoc(
+            doc(db, 'newsArticles', articleId),
+            {
+              ...(updatedTarget as NewsArticle),
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+        showToast(`Artikel "${cleanTitle}" diperbarui.`);
+        return true;
+      } catch {
+        showToast(`Artikel "${cleanTitle}" diperbarui secara lokal.`);
+        return true;
+      }
+    },
+    [user, mockUser, showToast]
+  );
+
+  const togglePinNewsArticle = useCallback(
+    async (articleId: string) => {
+      const target = customNewsArticles.find((a) => a.id === articleId);
+      if (!target) return;
+      const nextPinned = !target.pinned;
+      await updateNewsArticle(articleId, {
+        title: target.title,
+        category: target.category,
+        summary: target.summary,
+        contentHtml: target.contentHtml,
+        imageUrl: target.imageUrl,
+        winnerNames: target.winnerNames,
+        achievementLabel: target.achievementLabel,
+        pinned: nextPinned,
+      });
+    },
+    [customNewsArticles, updateNewsArticle]
+  );
+
+  const deleteNewsArticle = useCallback(
+    async (articleId: string): Promise<boolean> => {
+      setCustomNewsArticles((prev) => prev.filter((item) => item.id !== articleId));
+      if (!user && mockUser) {
+        showToast('Artikel dihapus.');
+        return true;
+      }
+      try {
+        await deleteDoc(doc(db, 'newsArticles', articleId));
+        showToast('Artikel dihapus.');
+        return true;
+      } catch {
+        showToast('Artikel dihapus dari daftar lokal.');
+        return true;
+      }
+    },
+    [user, mockUser, showToast]
+  );
+
   const markEventAttending = useCallback(
     async (event: EventItem) => {
       const activeActor = user || mockUser;
@@ -4815,6 +5030,7 @@ export function useLmsData() {
       },
       forumThreads,
       repliesByThread,
+      newsArticles: customNewsArticles,
     };
 
     snapshotRef.current = nextSnapshot;
@@ -4828,6 +5044,7 @@ export function useLmsData() {
     customQuizzes,
     customExams,
     customEvents,
+    customNewsArticles,
     studentEnrollments,
     studentAttempts,
     userEventRegs,
@@ -4868,6 +5085,7 @@ export function useLmsData() {
     allInstructorAttempts,
     examSchedules,
     events,
+    newsArticles,
     eventRegistrations: effectiveUserEventRegs,
     allHostEventRegistrations,
     notifications,
@@ -4904,6 +5122,10 @@ export function useLmsData() {
     addCourseMaterial,
     createExamSchedule,
     createEventSession,
+    createNewsArticle,
+    updateNewsArticle,
+    togglePinNewsArticle,
+    deleteNewsArticle,
     markEventAttending,
     updateEventAttendanceStatus,
     syncSessionAttendance,

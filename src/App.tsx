@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -44,6 +45,7 @@ import {
   StudioTabId,
 } from './components/InstructorStudioView';
 import { LikProfileView } from './components/LikProfileView';
+import { NewsArticlesView } from './components/NewsArticlesView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { PublicWebsitePortal } from './components/PublicWebsitePortal';
@@ -60,6 +62,7 @@ const VIEW_LABELS: Record<AppView, string> = {
   events: 'Event & Sesi Meet',
   exams: 'Jadwal Ujian',
   forum: 'Forum Diskusi',
+  news: 'Berita & Prestasi',
   subscription: 'Langganan Instruktur',
   instructor_studio: 'Studio Pengajar',
   analytics: 'Analitik Pengajaran',
@@ -81,6 +84,7 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           title: 'Administrasi Sistem',
           items: [
             { id: 'admin_console', label: 'Konsol Admin Master', icon: ShieldCheck },
+            { id: 'news', label: 'Berita & Prestasi', icon: Newspaper },
             { id: 'events', label: 'Event & Sesi Meet', icon: Video },
             { id: 'analytics', label: 'Analitik Sistem', icon: BarChart3 },
           ],
@@ -92,6 +96,7 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           title: 'Portal Dosen',
           items: [
             { id: 'instructor_studio', label: 'Studio Mata Kuliah & Kuota', icon: BookPlus },
+            { id: 'news', label: 'Berita & Prestasi', icon: Newspaper },
             { id: 'events', label: 'Event & Sesi Meet', icon: Video },
             { id: 'analytics', label: 'Analitik Kelas', icon: BarChart3 },
             { id: 'exams', label: 'Jadwal Ujian', icon: CalendarClock },
@@ -105,6 +110,7 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           title: 'Portal Instruktur',
           items: [
             { id: 'instructor_studio', label: 'Studio Instruktur & Kuota', icon: BookPlus },
+            { id: 'news', label: 'Berita & Prestasi', icon: Newspaper },
             { id: 'events', label: 'Event & Sesi Meet', icon: Video },
             { id: 'analytics', label: 'Analitik Performa', icon: BarChart3 },
             { id: 'exams', label: 'Jadwal Ujian', icon: CalendarClock },
@@ -119,6 +125,7 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           items: [
             { id: 'dashboard', label: 'Portal Mahasiswa', icon: LayoutDashboard },
             { id: 'catalog', label: 'Mata Kuliah & Modul', icon: BookOpen },
+            { id: 'news', label: 'Berita & Prestasi', icon: Newspaper },
             { id: 'events', label: 'Event & Sesi Meet', icon: Video },
             { id: 'exams', label: 'Jadwal Ujian Kuliah', icon: CalendarClock },
             { id: 'forum', label: 'Forum Akademik', icon: MessageSquare },
@@ -135,6 +142,7 @@ function getNavGroupsForRole(role: NormalizedRole): NavGroup[] {
           items: [
             { id: 'dashboard', label: 'Dashboard Pelajar', icon: LayoutDashboard },
             { id: 'catalog', label: 'Katalog Materi', icon: BookOpen },
+            { id: 'news', label: 'Berita & Prestasi', icon: Newspaper },
             { id: 'events', label: 'Event & Sesi Meet', icon: Video },
             { id: 'exams', label: 'Jadwal Ujian & Kuis', icon: CalendarClock },
             { id: 'forum', label: 'Forum Pelajar', icon: MessageSquare },
@@ -345,6 +353,7 @@ export default function App() {
         <PublicWebsitePortal
           initialVerifyCode={initialVerifyCode}
           isLoggedIn={!!lms.user}
+          newsArticles={lms.newsArticles}
           onEnterLms={() => {
             setShowLikPublicHome(false);
             scrollWindowTop();
@@ -1186,6 +1195,17 @@ export default function App() {
                   onTriggerReminder={lms.triggerExamReminder}
                   onUpdatePreferences={lms.updatePushPreferences}
                   onCreateExam={lms.createExamSchedule}
+                />
+              )}
+
+              {activeView === 'news' && allowedViewIds.has('news') && (
+                <NewsArticlesView
+                  articles={lms.newsArticles}
+                  canManage={lms.canManageExams}
+                  onCreateArticle={lms.createNewsArticle}
+                  onUpdateArticle={lms.updateNewsArticle}
+                  onTogglePin={lms.togglePinNewsArticle}
+                  onDeleteArticle={lms.deleteNewsArticle}
                 />
               )}
 

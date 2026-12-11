@@ -9,6 +9,7 @@ import {
   ForumReply,
   ForumThread,
   Material,
+  NewsArticle,
   NotificationItem,
   Quiz,
   QuizAttempt,
@@ -29,6 +30,7 @@ export interface PersistedLmsSnapshot {
   customQuizzes: Quiz[];
   customExams: ExamSchedule[];
   customEvents: EventItem[];
+  newsArticles: NewsArticle[];
   enrollmentsByUser: Record<string, Enrollment[]>;
   attemptsByUser: Record<string, QuizAttempt[]>;
   eventRegsByUser: Record<string, EventRegistration[]>;
@@ -48,6 +50,7 @@ export function createEmptySnapshot(): PersistedLmsSnapshot {
     customQuizzes: [],
     customExams: [],
     customEvents: [],
+    newsArticles: [],
     enrollmentsByUser: {},
     attemptsByUser: {},
     eventRegsByUser: {},
@@ -90,6 +93,13 @@ function trimOversizedAttachmentsForLocalStorage(
   return {
     ...snapshot,
     materialsByCourse: nextMaterials,
+    newsArticles: snapshot.newsArticles.map((n) =>
+      n.imageUrl &&
+      n.imageUrl.startsWith('data:') &&
+      n.imageUrl.length > MAX_LOCAL_DATA_URL_LEN
+        ? { ...n, imageUrl: undefined }
+        : n
+    ),
   };
 }
 

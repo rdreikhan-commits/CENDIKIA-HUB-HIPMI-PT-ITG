@@ -462,12 +462,32 @@ export type AppView =
   | 'events'
   | 'exams'
   | 'forum'
+  | 'news'
   | 'subscription'
   | 'instructor_studio'
   | 'analytics'
   | 'api_console'
   | 'admin_console'
   | 'profile';
+
+export type NewsCategory = 'Prestasi & Juara' | 'Info & Pengumuman' | 'Liputan Kegiatan';
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  category: NewsCategory;
+  summary: string;
+  contentHtml: string;
+  imageUrl?: string;
+  winnerNames?: string;
+  achievementLabel?: string;
+  pinned?: boolean;
+  authorId: string;
+  authorName: string;
+  publishedAtIso: string;
+  updatedAtIso: string;
+  isStarter?: boolean;
+}
 
 export interface Assignment {
   id: string;
